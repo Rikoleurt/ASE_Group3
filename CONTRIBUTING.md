@@ -67,6 +67,20 @@ add `--env-file .env` after `uv run`.
 uv run --project fraction-solver --no-sync python -m pytest fraction-solver/tests -ra
 ```
 
+## Issues and pull requests
+
+New issues use the forms in `.github/ISSUE_TEMPLATE/` (story, task, bug). Each has a
+**Story Points** dropdown (1, 2, 3, 5, 8, 13); leave it empty until the work is
+estimated, but fill it in before the task is done. Tasks name their **Parent story**.
+
+Name the branch after its issue (`25-task-formatting-standard`) and put `Closes #25` in
+the pull request description. The **PR checks** workflow then warns, without blocking
+the merge, when a pull request links no issue, links several, or links one that is
+closed or has no story points. Run it locally with
+`PR_BODY="Closes #25" PR_BRANCH=25-x GITHUB_REPOSITORY=Rikoleurt/ASE_Group3 python3 scripts/pr_check.py`.
+
+A **nightly report** (`nightly.yml`, `scripts/issue_report.py`, also runnable by hand from the Actions tab) lists, in its run summary only, tasks closed without story points, stories whose tasks are all closed, and open tasks without points. It changes nothing. Tasks are matched to their story by the *Parent story* field of the task form.
+
 ## Known bugs are tests that fail on purpose
 
 A bug that is reported but not fixed yet gets a test that describes the correct
