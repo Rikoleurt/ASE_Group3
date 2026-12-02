@@ -1,0 +1,48 @@
+name: User Story
+description: A user-visible goal, with its acceptance criteria
+title: "[STORY] "
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: User Story
+      description: As a [type of user], I want [goal], so that [benefit].
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance Criteria
+      value: |
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+  - type: textarea
+    id: notes
+    attributes:
+      label: Technical Notes
+  - type: dropdown
+    id: points
+    attributes:
+      label: Story Points
+      description: Effort estimate. Leave empty until it is estimated (sprint planning); the PR link check and the KPI velocity read this field.
+      options:
+        - "1"
+        - "2"
+        - "3"
+        - "5"
+        - "8"
+        - "13"
+    validations:
+      required: false
+  - type: input
+    id: sprint
+    attributes:
+      label: Sprint
+      placeholder: e.g. Sprint 3
+    validations:
+      required: false
