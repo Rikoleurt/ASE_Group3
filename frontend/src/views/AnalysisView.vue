@@ -1,10 +1,13 @@
 <script setup>
-import { ref, onBeforeUnmount } from 'vue'
+import { ref, computed, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { sessionFetch } from '../state/session'
 const router = useRouter()
 import FractionCheck from '../components/analysis/FractionCheck.vue'
 import TabletOverlay from '../components/analysis/TabletOverlay.vue'
+import ConfidenceSlider from '../components/analysis/ConfidenceSlider.vue'
+import ExportButton from '../components/analysis/ExportButton.vue'
+import { visibleSigns } from '../components/analysis/analysisExport.js'
 
 const ALLOWED_TYPES = ['image/png', 'image/jpeg']
 const STATUS = ref('idle')
@@ -13,6 +16,8 @@ const FILENAME = ref('')
 const PREVIEW_URL = ref('')
 const ANALYSIS = ref(null)
 const IS_DRAGGING = ref(false)
+const THRESHOLD = ref(0)
+const VISIBLE = computed(() => visibleSigns(ANALYSIS.value?.signs ?? [], THRESHOLD.value))
 
 // ROUTE
 
@@ -36,6 +41,7 @@ async function analyze(file) {
         }
 
         ANALYSIS.value = await response.json()
+        THRESHOLD.value = 0
         STATUS.value = 'result'
     } catch (error) {
         if (error.status === 401) {
@@ -83,6 +89,7 @@ function onInputChange(event) {
 function reset() {
     revokePreview()
     ANALYSIS.value = null
+    THRESHOLD.value = 0
     FILENAME.value = ''
     ERROR_MESSAGE.value = ''
     STATUS.value = 'idle'
@@ -149,7 +156,7 @@ onBeforeUnmount(revokePreview)
 
     <section v-else-if="STATUS === 'result'" class="flex flex-col gap-8 md:flex-row">
         <div class="md:w-1/2">
-            <TabletOverlay :signs="ANALYSIS.signs" :formulas="ANALYSIS.formulas">
+            <TabletOverlay :signs="VISIBLE" :formulas="ANALYSIS.formulas">
                 <img :src="PREVIEW_URL" :alt="FILENAME" class="w-full rounded-lg bg-white" />
             </TabletOverlay>
         </div>
@@ -174,6 +181,9 @@ onBeforeUnmount(revokePreview)
                     <dd class="font-medium">{{ ANALYSIS.time_taken }} s</dd>
                 </div>
             </dl>
+
+            <ConfidenceSlider v-model="THRESHOLD" :shown="VISIBLE.length" :total="ANALYSIS.signs.length" />
+            <ExportButton :analysis="ANALYSIS" :threshold="THRESHOLD" :image-url="PREVIEW_URL" :filename="FILENAME" />
 
             <RouterLink v-if="ANALYSIS.analysis_id" :to="`/profile/history/${ANALYSIS.analysis_id}`" class="mt-6 inline-block underline">Saved in your history →</RouterLink>
             <button
