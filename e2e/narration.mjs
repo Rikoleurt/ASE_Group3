@@ -1,13 +1,20 @@
-// Spoken narration for the tutorial videos: every caption is read aloud with the Windows voice
-// "Microsoft Zira Desktop" (System.Speech), timed to when the caption appears. Windows only; elsewhere
-// the videos are recorded silent, as before.
+// Spoken narration for the tutorial videos: every caption is read aloud, timed to when it appears.
+//
+// Voices, best first:
+// - Piper "Alba" (en_GB-alba-medium), a neural voice, when PIPER_MODEL points at its .onnx file and
+//   PIPER_PYTHON at a Python with piper-tts installed (see docs/tutorials.md). Any platform.
+// - The Windows voice "Microsoft Zira Desktop" (System.Speech) otherwise, on Windows.
+// - None elsewhere (or with NARRATION=off): the videos are silent.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export const VOICE = 'Microsoft Zira Desktop'
-export const CAN_SPEAK = process.platform === 'win32' && process.env.NARRATION !== 'off'
+const PIPER_MODEL = process.env.PIPER_MODEL
+const PIPER_PYTHON = process.env.PIPER_PYTHON ?? 'python'
+const ENGINE = process.env.NARRATION === 'off' ? null : PIPER_MODEL && existsSync(PIPER_MODEL) ? 'piper' : process.platform === 'win32' ? 'zira' : null
+export const VOICE = ENGINE === 'piper' ? `piper:${PIPER_MODEL.replace(/^.*[\/]/, '')}` : 'Microsoft Zira Desktop'
+export const CAN_SPEAK = ENGINE !== null
 
 // How a caption is read: readings, sign numbers and file formats spelt out for the voice.
 const SPOKEN = [
@@ -60,7 +67,17 @@ function seconds(wav) {
   return (data.length - 44) / byteRate
 }
 
-// Speak every text not yet spoken (one PowerShell for all of them) and return text -> {wav, seconds}.
+// Piper, in one Python process for all the lines.
+const PIPER_SCRIPT = `
+import json, sys, wave
+from piper import PiperVoice
+voice = PiperVoice.load(sys.argv[2])
+for item in json.load(open(sys.argv[1], encoding="utf-8")):
+    with wave.open(item["wav"], "wb") as out:
+        voice.synthesize_wav(item["words"], out)
+`
+
+// Speak every text not yet spoken (one process for all of them) and return text -> {wav, seconds}.
 export function prepare(texts, dir) {
   mkdirSync(dir, { recursive: true })
   const items = texts.map((text) => {
@@ -69,7 +86,11 @@ export function prepare(texts, dir) {
     return { text, words, wav }
   })
   const missing = items.filter((item) => !existsSync(item.wav))
-  if (missing.length && CAN_SPEAK) {
+  if (missing.length && ENGINE === 'piper') {
+    const list = join(dir, 'speak.json')
+    writeFileSync(list, JSON.stringify(missing.map(({ words, wav }) => ({ words, wav }))), 'utf8')
+    execFileSync(PIPER_PYTHON, ['-c', PIPER_SCRIPT, list, PIPER_MODEL], { stdio: 'inherit' })
+  } else if (missing.length && ENGINE === 'zira') {
     const list = join(dir, 'speak.json')
     writeFileSync(list, JSON.stringify(missing.map(({ words, wav }) => ({ words, wav }))), 'utf8')
     const script = [
