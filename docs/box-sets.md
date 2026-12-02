@@ -1,8 +1,9 @@
 # Corrected copies of a tablet's boxes (#83)
 
 A user corrects the reader's boxes on a **copy**: move, resize, draw and delete boxes, and
-name each box's sign. The analysis itself never changes. Each user has one copy per upload
-and one per corpus tablet (#82). A copy is private until its owner shares it (see Sharing).
+name each box's sign. The analysis itself never changes. Each user has one copy per upload,
+and any number of copies of a corpus tablet (#82; several since the scholars' workbench), each
+with an optional title. A copy is private until its owner shares it (see Sharing).
 
 ## Setup
 
@@ -15,6 +16,12 @@ mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/mig
 mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/migration-83/083_box_sets.sql
 mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/migration-84/084_box_set_sharing.sql
 mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/migration-86/086_box_comments.sql
+mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/migration-workbench/201_box_set_versions.sql
+mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/migration-workbench/202_box_set_editions.sql
+mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/migration-workbench/203_edition_releases_votes.sql
+mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/migration-workbench/204_glyph_seen.sql
+mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/migration-workbench/205_box_marks.sql
+mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/migration-workbench/206_tablet_bookmarks.sql
 ```
 
 ## Tables
@@ -25,12 +32,108 @@ mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/mig
 | `box` | each box as a fraction of the image, its sign, where it came from (model, scholar, user), and the model's original box, sign, confidence and top guesses. A deleted box stays, marked `deleted`, so it can be brought back |
 | `box_change` | every change: who, when, the version it made, the box before and after (`{box, sign, deleted}`), and which change it undid or was undone by |
 
+## Versions of a tablet, and comparing them (workbench)
+
+A corpus tablet's **versions** are the scholars' published boxes, the model's, and every copy
+of it you can open: yours, and others' shared with you or with everyone.
+
+- **The Tablets page lists them.** Tick two to six of them and **Compare**.
+- **The compare page** (`/tablets/HT-13/compare?v=scholar&v=copy:4`) matches their boxes into
+  *places* (`backend/app/box_matching.py`):
+  - boxes overlapping at least 40% (intersection over union) are one place, with one box per
+    version at most;
+  - each place *agrees*, has *different signs*, or is *missing* from some versions;
+  - it is flagged when its boxes overlap less than 80%, i.e. they sit in different places;
+  - places are listed in reading order, with how often each pair of versions agrees.
+- **Colours.** Each version has its own colour (Okabe-Ito, distinguishable with colour-vision
+  deficiencies). Boxes in the same place are drawn nested, so every colour stays visible.
+
+Each box also records where it came from (`source_kind`, `source_box_id`): the scholars' or the
+model's sign it started as. Merged editions (story D) add another copy's box at a version
+(`source_set_id`, `source_version`) and its author (`source_author_id`), who is credited.
+
+## Epigraphic marks and reading order (workbench)
+
+Each box can carry marks in GORILA/SigLA conventions, set in the editor's box panel. They are
+saved, shown in the history and undone like any other change, and kept in merges and releases.
+
+| Mark | Choices | In the transliteration |
+|---|---|---|
+| Reading | certain, uncertain (shortcut **U**), illegible | uncertain signs dotted under (ḳụ); illegible as • |
+| Preservation | whole, partly preserved, lost and restored | ⸢ku⸣ for partly preserved; [ku] for restored |
+| Word end | after this sign (shortcut **W**) | the word ends here, wherever the gap |
+| Other possible readings | up to five catalogue signs | listed on the box |
+
+**Reading order.** It is worked out from the layout unless a scholar sets it by hand:
+
+1. Click **Reading order**, then the boxes in order; **New line** starts the next line.
+2. **Done** keeps the order; **Use the automatic order** removes it.
+
+Boxes left out of a hand-set order follow it, in the automatic order.
+
+The marks are stored as JSON in `box.marks` (migration
+`migration-workbench/205_box_marks.sql`). Changes saved before them read as no marks.
+
+## Working comfortably in the editor (workbench)
+
+- **Zoom and pan.**
+  - Zoom with the − / + / Fit buttons, Ctrl + wheel (a trackpad pinch arrives as this), or the
+    keys + − 0. Zoom goes up to 800% and keeps the point under the cursor in place.
+  - Pan by scrolling, or by dragging with the space bar held or the middle button.
+  - The editor is widened inside a scrolling frame rather than transformed, so boxes, handles
+    and badges stay exactly where they belong.
+- **Invert and More contrast** change how the drawing is shown, never the image.
+- **Shortcuts**, listed with **?**:
+  - N / P: next / previous box in reading order;
+  - V / D: select and move / draw a box;
+  - 1–5: name the selected box with the model's guess;
+  - U / W: uncertain / word end;
+  - arrows (with Shift to resize), Delete, Ctrl+Z, Ctrl+S.
+
+  Shortcuts do nothing while you type in a field.
+- **Bookmarks.** ☆ beside a tablet's name bookmarks it (`tablet_bookmark`, migration
+  `migration-workbench/206_tablet_bookmarks.sql`; `GET /bookmarks`,
+  `PUT` / `DELETE /bookmarks/{slug}`, at most 200).
+- **Recent tablets.** Bookmarked and recently opened tablets (the last 8, remembered in this
+  browser) are listed first on the Tablets page.
+
+## Merging versions into an edition (workbench)
+
+From the versions list (or the compare page), **Merge into an edition** opens
+`/tablets/HT-13/merge?v=…`. The page lists the same places as compare and asks, place by place,
+whose box to keep, or to leave the place out.
+
+- **Defaults:** the sign most versions agree on. Between equally common signs, the scholars'
+  sign wins if they have one there, otherwise the earliest version's.
+- **What is shown:** only the places where the versions differ are listed at first, as
+  agreeing places need no choice.
+- **Bulk choices:** "Majority everywhere", and "Take every box from" one version.
+
+`POST /box-sets/merge` creates the edition (`kind: "edition"`), a new copy of your own:
+
+- **No trusted geometry:** the server rebuilds the places from the versions as they are now,
+  and never takes a box's position from the page.
+- **Stale versions:** a copy whose version changed since the page loaded is refused with 409,
+  as is a different number of places. The page then offers a reload.
+- **Credit:** each box keeps its source, the copy and version it came from and that copy's
+  owner. The edition lists what it was merged from (`merged_from`) and its `contributors`:
+  authors of merged boxes and everyone who saved a change.
+- **Afterwards:** the edition opens in the normal editor (history, comments, sharing).
+
+Migration: `migration-workbench/202_box_set_editions.sql`.
+
+Releasing editions, voting on them and the community edition are described in [editions.md](editions.md).
+
 ## API
 
 | Route | Does |
 |---|---|
 | `POST /box-sets` `{analysis_id}` | opens your copy of your analysis, making it from the model's boxes the first time (201; 200 if it existed) |
-| `POST /box-sets` `{tablet, start}` | the same for a corpus tablet, starting from the model's boxes (`start: "model"`, the default) or the scholars' (`"scholar"`). A later request returns the existing copy, whatever its start |
+| `POST /box-sets` `{tablet, start}` | the same for a corpus tablet, starting from the model's boxes (`start: "model"`, the default) or the scholars' (`"scholar"`). A later request returns your most recently changed copy, whatever its start |
+| `POST /box-sets` `{tablet, start, new: true, title?}` | another copy of the tablet, with an optional title (up to 120 characters) |
+| `GET /tablets/{slug}/versions` | the scholars', the model's and the copies you can open (logged out: the first two) |
+| `GET /tablets/{slug}/compare?v=…&v=…` | two to six versions (`scholar`, `model`, `copy:<id>`) matched into places, with agreement per pair (login needed) |
+| `POST /box-sets/merge` `{tablet, title?, sources: [{key, version?}], picks: [key or null per place]}` | a new edition merged from 2 to 6 versions (201); 409 if a version changed since the merge page loaded |
 | `GET /analysis/{id}/box-set`, `GET /tablets/{slug}/box-set` | your copy of that analysis or tablet, or 404 |
 | `GET /box-sets/{id}` | the copy, with its boxes and the reading worked out from them |
 | `PATCH /box-sets/{id}` `{version, changes}` | one save, all or nothing (see below) |

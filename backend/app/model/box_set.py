@@ -33,10 +33,24 @@ class EditBox(Box):
         return self
 
 
+class BoxMarks(BaseModel):
+    """Epigraphic marks on a box (workbench, story F), in GORILA/SigLA conventions: how sure the
+    reading is, how well the sign is preserved, other readings, the end of a word, and the box's
+    place in the reading order when set by hand (line and seq; None: worked out from the layout)."""
+
+    certainty: Literal["certain", "uncertain", "illegible"] = "certain"
+    damage: Literal["none", "partial", "restored"] = "none"
+    alternatives: list[SignId] = Field(default_factory=list, max_length=5)
+    word_end: bool = False
+    line: int | None = Field(default=None, ge=0, le=500)
+    seq: int | None = Field(default=None, ge=0, le=5000)
+
+
 class AddBox(BaseModel):
     op: Literal["add"]
     box: EditBox
     sign: SignId | None = None  # None: drawn but not named yet
+    marks: BoxMarks | None = None
 
 
 class UpdateBox(BaseModel):
@@ -45,13 +59,16 @@ class UpdateBox(BaseModel):
     box_id: int = Field(gt=0)
     box: EditBox | None = None
     sign: SignId | None = None
+    marks: BoxMarks | None = None  # replaces all of the box's marks
 
     @model_validator(mode="after")
     def changes_something(self):
-        if "box" not in self.model_fields_set and "sign" not in self.model_fields_set:
-            raise ValueError("Give box, sign or both.")
+        if not {"box", "sign", "marks"} & self.model_fields_set:
+            raise ValueError("Give box, sign, marks or several.")
         if "box" in self.model_fields_set and self.box is None:
             raise ValueError("box cannot be null.")
+        if "marks" in self.model_fields_set and self.marks is None:
+            raise ValueError("marks cannot be null.")
         return self
 
 
@@ -79,6 +96,8 @@ class BoxSetCreate(BaseModel):
     analysis_id: int | None = Field(default=None, gt=0, le=2**64 - 1)
     tablet: str | None = Field(default=None, pattern=r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$", max_length=64)
     start: Literal["model", "scholar"] = "model"
+    new: bool = False  # a tablet: make another copy rather than open your latest one
+    title: str | None = Field(default=None, min_length=1, max_length=120)  # a name for a new tablet copy
 
     @model_validator(mode="after")
     def one_source(self):
@@ -86,7 +105,29 @@ class BoxSetCreate(BaseModel):
             raise ValueError("Give analysis_id or tablet, not both.")
         if self.analysis_id is not None and self.start != "model":
             raise ValueError("An upload has no scholars' boxes: start from the model.")
+        if self.analysis_id is not None and (self.new or self.title):
+            raise ValueError("An upload has one corrected copy: new copies and titles are for tablets.")
+        if self.title is not None:
+            self.title = " ".join(self.title.split()) or None
         return self
+
+
+class BoxSource(BaseModel):
+    """Where a box came from: the scholars' or the model's sign it started as, or another
+    copy's box at a version (merged editions), with that box's author for credit."""
+    kind: Literal["scholar", "model", "copy"]
+    box_id: int | None = None  # the sign's id there: its position for the scholars', the box's id in a copy
+    copy_id: int | None = None
+    version: int | None = None
+    author: str | None = None  # username
+
+
+class MergedFrom(BaseModel):
+    key: str  # "scholar", "model" or "copy:<id>"
+    kind: Literal["scholar", "model", "copy", "edition"]
+    title: str | None = None
+    owner: str | None = None
+    version: int | None = None  # the copy's version when it was merged
 
 
 class EditedBox(BaseModel):
@@ -97,6 +138,8 @@ class EditedBox(BaseModel):
     model_sign: str | None  # the sign when the copy was made (the model's or the scholars'); None for drawn boxes
     model_confidence: float | None  # the model's confidence; None for scholars' and drawn boxes
     candidates: list[Candidate]  # the model's top guesses, for the sign picker
+    source: BoxSource | None = None  # None for boxes drawn by hand
+    marks: BoxMarks = BoxMarks()
     changed: bool  # moved, resized or relabelled since the copy was made (always True for drawn boxes)
 
 
@@ -122,6 +165,10 @@ class BoxSet(BaseModel):
     permission: Literal["view", "comment", "edit", "manage", "owner"]  # what you may do with it (#84)
     everyone: Literal["none", "view", "comment", "edit"]  # access for every logged-in user
     source: BoxSetSource
+    title: str | None = None  # a tablet copy's name, if it has one
+    kind: Literal["copy", "edition"] = "copy"  # an edition is merged from several versions (workbench)
+    merged_from: list[MergedFrom] = []  # an edition's sources
+    contributors: list[str] = []  # usernames: authors of merged boxes and everyone who saved a change
     start: Literal["model", "scholar"]
     version: int  # send it back with each edit; it goes up by one per save
     width: int
@@ -148,6 +195,7 @@ class BoxState(BaseModel):
     box: Box
     sign: str | None
     deleted: bool = False
+    marks: BoxMarks = BoxMarks()  # epigraphic marks (workbench); defaults for changes saved before them
 
 
 class BoxChange(BaseModel):

@@ -7,8 +7,11 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ROLES, formulaColor, prefersStill, roleKey } from './colors.js'
 import SignCard from './SignCard.vue'
+import GlyphBadges from '../versions/GlyphBadges.vue'
 
 const props = defineProps({
+  badges: { type: Object, default: () => ({}) }, // sign id -> new activity (workbench)
+  highlight: { type: Array, default: () => [] }, // sign ids found by a sequence search (workbench)
   signs: { type: Array, default: () => [] },
   formulas: { type: Array, default: () => [] },
   selectedId: { type: [Number, String], default: null },
@@ -71,6 +74,7 @@ watch(() => props.signs, hideCard)
 
 
 const SHOWN = ref(true)
+const BADGES = computed(() => props.signs.filter((sign) => props.badges[sign.id]).map((sign) => ({ key: sign.id, box: sign.box, count: props.badges[sign.id] })))
 const STILL = prefersStill()
 const MARKERS = computed(() => new Set(props.formulas.flatMap((formula) => formula.marker_ids)))
 // Formula boxes appear once every sign's box is on.
@@ -139,7 +143,7 @@ function describe(sign) {
         :width="percent(sign.box.w)"
         :height="percent(sign.box.h)"
         :stroke="ROLES[roleKey(sign, MARKERS)].color"
-        :class="{ active: ACTIVE === sign.id, selected: selectedId === sign.id }"
+        :class="{ active: ACTIVE === sign.id, selected: selectedId === sign.id, found: highlight.includes(sign.id) }"
         :style="{ animationDelay: `${index * 60}ms` }"
         :aria-label="describe(sign)"
         :aria-pressed="selectedId === sign.id"
@@ -157,6 +161,7 @@ function describe(sign) {
         @keydown.tab="focusDiscussion"
       />
     </svg>
+    <GlyphBadges :items="BADGES" />
     <SignCard
       v-if="SHOWN && ACTIVE_SIGN"
       :sign="ACTIVE_SIGN"
@@ -211,6 +216,11 @@ rect {
 }
 
 /* The glyph the pane below is showing: a thick outline plus a faint fill. */
+.sign.found {
+  stroke-width: 5;
+  fill: rgba(250, 204, 21, 0.45);
+}
+
 .sign.selected {
   stroke-width: 6;
   fill: rgba(204, 111, 0, 0.2);
@@ -218,6 +228,8 @@ rect {
 
 .sign:focus-visible {
   stroke-width: 5;
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 /* The formula box fades in, dashed, after the signs. */

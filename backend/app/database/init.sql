@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS `user` (
     password VARCHAR(255) NOT NULL,
     is_admin BOOLEAN NOT NULL DEFAULT FALSE,     -- manages roles on the admin page
     is_reviewer BOOLEAN NOT NULL DEFAULT FALSE,  -- reviews sign corrections (SIGN_REVIEWERS also grants it)
+    can_vote BOOLEAN NOT NULL DEFAULT TRUE,  -- votes on editions; an admin may remove it (workbench)
+    created_at DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6),  -- new accounts wait a day before voting
     PRIMARY KEY (id),
     CONSTRAINT uq_user_email UNIQUE (email),
     CONSTRAINT uq_user_username UNIQUE (username)
@@ -52,7 +54,7 @@ CREATE TABLE IF NOT EXISTS analysis (
     FOREIGN KEY (user_id) REFERENCES `user`(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Corrected copies of a tablet's boxes (#83): one per user per upload or corpus tablet.
+-- Corrected copies of a tablet's boxes (#83): one per user per upload, several per corpus tablet.
 -- Exactly one of analysis_id and tablet_slug is set (the API ensures it: MySQL allows no CHECK on
 -- a column with ON DELETE CASCADE). `version` goes up by one per save; an older one is refused.
 CREATE TABLE IF NOT EXISTS box_set (
@@ -60,6 +62,9 @@ CREATE TABLE IF NOT EXISTS box_set (
     owner_id BIGINT UNSIGNED NOT NULL,
     analysis_id BIGINT UNSIGNED NULL,
     tablet_slug VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    title VARCHAR(120) NULL,  -- several copies of a tablet per user may each have a title (workbench)
+    kind ENUM('copy', 'edition') NOT NULL DEFAULT 'copy',  -- an edition is merged from several versions
+    merged_from JSON NULL,  -- an edition's sources: [{key, kind, title, owner, version}]
     start ENUM('model', 'scholar') NOT NULL,
     version INT UNSIGNED NOT NULL DEFAULT 0,
     everyone ENUM('none', 'view', 'comment', 'edit') NOT NULL DEFAULT 'none',  -- access for all logged-in users (#84)
@@ -68,7 +73,7 @@ CREATE TABLE IF NOT EXISTS box_set (
     created_at DATETIME(6) NOT NULL,
     updated_at DATETIME(6) NOT NULL,
     CONSTRAINT uq_box_set_analysis UNIQUE (owner_id, analysis_id),
-    CONSTRAINT uq_box_set_tablet UNIQUE (owner_id, tablet_slug),
+    INDEX ix_box_set_tablet (tablet_slug, updated_at),
     FOREIGN KEY (owner_id) REFERENCES `user`(id) ON DELETE CASCADE,
     FOREIGN KEY (analysis_id) REFERENCES analysis(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -93,6 +98,14 @@ CREATE TABLE IF NOT EXISTS box (
     model_sign VARCHAR(32) NULL,
     model_confidence DOUBLE NULL,
     candidates JSON NULL,
+    -- Where the box came from (workbench): the scholars' or model's sign it started as, or another
+    -- copy's box at a version; its author is credited in merged editions. NULL for drawn boxes.
+    source_kind ENUM('scholar', 'model', 'copy') NULL,
+    source_set_id BIGINT UNSIGNED NULL,
+    source_box_id BIGINT UNSIGNED NULL,
+    source_version INT UNSIGNED NULL,
+    source_author_id BIGINT UNSIGNED NULL,
+    marks JSON NULL,  -- epigraphic marks (workbench): certainty, damage, alternatives, word_end, line, seq
     INDEX ix_box_set (set_id, id),
     FOREIGN KEY (set_id) REFERENCES box_set(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -263,3 +276,109 @@ CREATE TABLE IF NOT EXISTS community_vote (
     FOREIGN KEY (discussion_id) REFERENCES community_discussion(id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES `user`(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+-- Scholars' workbench (story E): edition releases, votes, admin overrides, voting-rights audit.
+-- A release is a snapshot of an edition that never changes: votes, citations and exports point
+-- at releases, so editing the edition afterwards cannot change what people backed or cited.
+CREATE TABLE IF NOT EXISTS edition_release (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    set_id BIGINT UNSIGNED NOT NULL,
+    number INT UNSIGNED NOT NULL,  -- 1, 2, ... per edition
+    tablet_slug VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    title VARCHAR(120) NULL,
+    notes VARCHAR(2000) NULL,
+    version INT UNSIGNED NOT NULL,  -- the edition's version when released
+    width INT UNSIGNED NOT NULL,
+    height INT UNSIGNED NOT NULL,
+    boxes JSON NOT NULL,  -- [{id, box, sign, source}]
+    merged_from JSON NULL,
+    contributors JSON NOT NULL,  -- usernames
+    created_by BIGINT UNSIGNED NULL,
+    created_at DATETIME(6) NOT NULL,
+    CONSTRAINT uq_release_number UNIQUE (set_id, number),
+    INDEX ix_release_tablet (tablet_slug, created_at),
+    FOREIGN KEY (set_id) REFERENCES box_set(id) ON DELETE CASCADE,
+    FOREIGN KEY (created_by) REFERENCES `user`(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One vote per user per tablet, for one release; changing it replaces it.
+CREATE TABLE IF NOT EXISTS edition_vote (
+    tablet_slug VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    user_id BIGINT UNSIGNED NOT NULL,
+    release_id BIGINT UNSIGNED NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (tablet_slug, user_id),
+    INDEX ix_vote_release (release_id),
+    FOREIGN KEY (user_id) REFERENCES `user`(id) ON DELETE CASCADE,
+    FOREIGN KEY (release_id) REFERENCES edition_release(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- An admin may choose a tablet's accepted edition over the vote, with a reason everyone sees.
+-- Rows are kept: the current override is the latest one not cleared.
+CREATE TABLE IF NOT EXISTS edition_override (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    tablet_slug VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    release_id BIGINT UNSIGNED NOT NULL,
+    admin_id BIGINT UNSIGNED NULL,
+    comment VARCHAR(1000) NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    cleared_at DATETIME(6) NULL,
+    cleared_by BIGINT UNSIGNED NULL,
+    clear_comment VARCHAR(1000) NULL,
+    INDEX ix_override_tablet (tablet_slug, created_at),
+    FOREIGN KEY (release_id) REFERENCES edition_release(id) ON DELETE CASCADE,
+    FOREIGN KEY (admin_id) REFERENCES `user`(id) ON DELETE SET NULL,
+    FOREIGN KEY (cleared_by) REFERENCES `user`(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Every grant and removal of voting rights, with the admin's reason.
+CREATE TABLE IF NOT EXISTS vote_right_change (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT UNSIGNED NOT NULL,
+    admin_id BIGINT UNSIGNED NULL,
+    granted BOOLEAN NOT NULL,
+    reason VARCHAR(500) NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    INDEX ix_vote_right_user (user_id, created_at),
+    FOREIGN KEY (user_id) REFERENCES `user`(id) ON DELETE CASCADE,
+    FOREIGN KEY (admin_id) REFERENCES `user`(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- When each user last opened each corpus glyph (scholars' workbench, story I), so a glyph shows a
+-- bubble with the activity on it since. glyph_key is "<tablet slug>:<position>" (the scholars'
+-- transcription position, as glyph annotations use).
+CREATE TABLE IF NOT EXISTS glyph_seen (
+    user_id BIGINT UNSIGNED NOT NULL,
+    glyph_key VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    seen_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (user_id, glyph_key),
+    FOREIGN KEY (user_id) REFERENCES `user`(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tablets a user bookmarked (scholars' workbench, story K), listed first on the Tablets page.
+CREATE TABLE IF NOT EXISTS tablet_bookmark (
+    user_id BIGINT UNSIGNED NOT NULL,
+    tablet_slug VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (user_id, tablet_slug),
+    FOREIGN KEY (user_id) REFERENCES `user`(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Notifications (scholars' workbench, story I): a message and a link for each person a change
+-- concerns (a share, a comment on their copy, a mention, a vote, an override, a merge of their
+-- boxes, their voting rights). Read ones are kept until the user's account is deleted.
+CREATE TABLE IF NOT EXISTS notification (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT UNSIGNED NOT NULL,
+    kind VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    actor_id BIGINT UNSIGNED NULL,
+    message VARCHAR(300) NOT NULL,
+    link VARCHAR(300) NULL,
+    tablet_slug VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    created_at DATETIME(6) NOT NULL,
+    read_at DATETIME(6) NULL,
+    INDEX ix_notification_user (user_id, id),
+    INDEX ix_notification_unread (user_id, read_at),
+    FOREIGN KEY (user_id) REFERENCES `user`(id) ON DELETE CASCADE,
+    FOREIGN KEY (actor_id) REFERENCES `user`(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

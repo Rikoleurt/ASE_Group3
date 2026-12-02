@@ -25,6 +25,20 @@ import shareDialog from '../components/boxes/ShareDialog.vue?raw'
 import sharedView from '../views/SharedView.vue?raw'
 import historyPanel from '../components/boxes/HistoryPanel.vue?raw'
 import boxComments from '../components/boxes/BoxComments.vue?raw'
+import useCatalogue from '../composables/useCatalogue.js?raw'
+import signPreview from '../components/signs/SignPreview.vue?raw'
+import compareView from '../views/CompareView.vue?raw'
+import mergeView from '../views/MergeView.vue?raw'
+import editionsPanel from '../components/versions/EditionsPanel.vue?raw'
+import releasePanel from '../components/versions/ReleasePanel.vue?raw'
+import editionView from '../views/EditionView.vue?raw'
+import votingRightsEditor from '../components/admin/VotingRightsEditor.vue?raw'
+import useGlyphActivity from '../composables/useGlyphActivity.js?raw'
+import sketchPad from '../components/signs/SketchPad.vue?raw'
+import signView from '../views/SignView.vue?raw'
+import notificationBell from '../components/NotificationBell.vue?raw'
+import discussionLinks from '../components/DiscussionLinks.vue?raw'
+import queuesView from '../views/QueuesView.vue?raw'
 
 // Every call the frontend makes: the snippet must still be in the source file,
 // and the endpoint must exist in the contract.
@@ -65,12 +79,12 @@ const CALLS = [
   { method: 'delete', path: '/glyphs/annotations/{annotation_id}', source: glyphPane, snippet: '/api/glyphs/annotations/${comment.id}' },
   { method: 'get', path: '/tablets/{slug}/thumbnail.png', source: glyphPane, snippet: 'apiUrl(item.thumbnail_url)' },
   { method: 'get', path: '/tablets/{slug}/signs/{position}.png', source: glyphPane, snippet: 'apiUrl(item.crop_url)' },
-  { method: 'get', path: '/corrections/catalogue', source: analysisView, snippet: "'/api/corrections/catalogue'" },
+  { method: 'get', path: '/corrections/catalogue', source: useCatalogue, snippet: "'/api/corrections/catalogue'" },
+  { method: 'get', path: '/glyphs/{sign}/preview.png', source: signPreview, snippet: '`/api${previewUrl}`' },
   { method: 'post', path: '/analysis/{analysis_id}/corrections', source: signCorrection, snippet: '/api/analysis/${props.analysisId}/corrections' },
   { method: 'get', path: '/corrections', source: reviewView, snippet: '/api/corrections?status=${STATUS.value}&limit=200' },
   { method: 'post', path: '/corrections/{correction_id}/review', source: reviewView, snippet: '/api/corrections/${item.id}/review' },
   { method: 'get', path: '/corrections/export', source: reviewView, snippet: "'/api/corrections/export'" },
-  { method: 'get', path: '/corrections/catalogue', source: reviewView, snippet: "'/api/corrections/catalogue'" },
   { method: 'get', path: '/admin/users', source: adminView, snippet: '/api/admin/users?${query}' },
   { method: 'get', path: '/admin/export/corrections', source: adminView, snippet: "'/api/admin/export/corrections'" },
   { method: 'get', path: '/admin/export/corrections.zip', source: adminView, snippet: "'/api/admin/export/corrections.zip'" },
@@ -78,6 +92,35 @@ const CALLS = [
   { method: 'get', path: '/box-sets/{set_id}', source: useBoxSet, snippet: '/api/box-sets/${encodeURIComponent(id)}' },
   { method: 'patch', path: '/box-sets/{set_id}', source: useBoxSet, snippet: '/api/box-sets/${copy.value.id}' },
   { method: 'get', path: '/tablets', source: tabletsView, snippet: '/api/tablets?${query}' },
+  { method: 'get', path: '/bookmarks', source: tabletsView, snippet: "'/api/bookmarks'" },
+  { method: 'get', path: '/corpus/search', source: tabletsView, snippet: '/api/corpus/search?${query}' },
+  { method: 'put', path: '/bookmarks/{slug}', source: tabletsView, snippet: '/api/bookmarks/${encodeURIComponent(SLUG.value)}' },
+  { method: 'delete', path: '/bookmarks/{slug}', source: tabletsView, snippet: "method: marked ? 'DELETE' : 'PUT'" },
+  { method: 'get', path: '/tablets/{slug}/versions', source: tabletsView, snippet: '/api/tablets/${encodeURIComponent(SLUG.value)}/versions' },
+  { method: 'get', path: '/tablets/{slug}/compare', source: compareView, snippet: '/api/tablets/${encodeURIComponent(route.params.slug)}/compare?${query}' },
+  { method: 'get', path: '/tablets/{slug}/compare', source: mergeView, snippet: '/api/tablets/${encodeURIComponent(route.params.slug)}/compare?${query}' },
+  { method: 'post', path: '/box-sets/merge', source: mergeView, snippet: "'/api/box-sets/merge'" },
+  { method: 'get', path: '/tablets/{slug}/editions', source: editionsPanel, snippet: '/api/tablets/${encodeURIComponent(props.slug)}/editions' },
+  { method: 'put', path: '/tablets/{slug}/vote', source: editionsPanel, snippet: "send(`${base.value}/vote`, 'PUT'" },
+  { method: 'delete', path: '/tablets/{slug}/vote', source: editionsPanel, snippet: "send(`${base.value}/vote`, 'DELETE')" },
+  { method: 'put', path: '/tablets/{slug}/edition-override', source: editionsPanel, snippet: "send(`${base.value}/edition-override`, 'PUT'" },
+  { method: 'post', path: '/tablets/{slug}/edition-override/clear', source: editionsPanel, snippet: "send(`${base.value}/edition-override/clear`, 'POST'" },
+  { method: 'get', path: '/box-sets/{set_id}/releases', source: releasePanel, snippet: '/api/box-sets/${props.setId}/releases' },
+  { method: 'post', path: '/box-sets/{set_id}/releases', source: releasePanel, snippet: "method: 'POST'" },
+  { method: 'get', path: '/editions/{release_id}', source: editionView, snippet: '/api/editions/${encodeURIComponent(route.params.id)}' },
+  { method: 'get', path: '/editions/{release_id}/export.{fmt}', source: editionView, snippet: '/api/editions/${RELEASE.id}/export.${format.ext}' },
+  ...['disagreement', 'low-confidence', 'no-edition', 'close-votes'].map((queue) => ({ method: 'get', path: `/queues/${queue}`, source: queuesView, snippet: '/api/queues/${TAB.value}?${query}' })),
+  { method: 'get', path: '/admin/users/{user_id}/voting', source: votingRightsEditor, snippet: '/api/admin/users/${props.user.id}/voting' },
+  { method: 'put', path: '/admin/users/{user_id}/voting', source: votingRightsEditor, snippet: "method: 'PUT'" },
+  { method: 'get', path: '/tablets/{slug}/glyph-activity', source: useGlyphActivity, snippet: '/api/tablets/${encodeURIComponent(slug.value)}/glyph-activity' },
+  { method: 'post', path: '/glyphs/seen', source: useGlyphActivity, snippet: "'/api/glyphs/seen'" },
+  { method: 'post', path: '/glyphs/sketch', source: sketchPad, snippet: "'/api/glyphs/sketch'" },
+  { method: 'get', path: '/notifications/unread-count', source: notificationBell, snippet: "'/api/notifications/unread-count'" },
+  { method: 'get', path: '/notifications', source: notificationBell, snippet: '/api/notifications?${query}' },
+  { method: 'post', path: '/notifications/read', source: notificationBell, snippet: "'/api/notifications/read'" },
+  { method: 'get', path: '/community/linked', source: discussionLinks, snippet: '/api/community/linked?target=${encodeURIComponent(props.target)}' },
+  { method: 'get', path: '/community/discussions', source: discussionLinks, snippet: "'/api/community/discussions?limit=10'" },
+  { method: 'get', path: '/glyphs/{sign}/occurrences', source: signView, snippet: '/api/glyphs/${encodeURIComponent(SIGN.value)}/occurrences?limit=${LIMIT}' },
   { method: 'get', path: '/box-sets/{set_id}/shares', source: shareDialog, snippet: '/api/box-sets/${props.setId}/shares' },
   { method: 'put', path: '/box-sets/{set_id}/shares/{user_id}', source: shareDialog, snippet: '/api/box-sets/${props.setId}/shares/${user.id}' },
   { method: 'delete', path: '/box-sets/{set_id}/shares/{user_id}', source: shareDialog, snippet: '/api/box-sets/${props.setId}/shares/${user.id}' },
@@ -196,7 +239,12 @@ describe('API contract', () => {
       expect.arrayContaining(['id', 'version', 'boxes', 'reading', 'image_url', 'source']),
     )
     expect(responseFields('patch', '/box-sets/{set_id}', '409').sort()).toEqual(['current', 'detail'])
-    expect(requestFields('post', '/box-sets').sort()).toEqual(['analysis_id', 'start', 'tablet'])
+    expect(requestFields('post', '/box-sets').sort()).toEqual(['analysis_id', 'new', 'start', 'tablet', 'title'])
+  })
+
+  it('the merge page sends the declared fields and reads the edition it returns', () => {
+    expect(requestFields('post', '/box-sets/merge').sort()).toEqual(['picks', 'sources', 'tablet', 'title'])
+    expect(responseFields('post', '/box-sets/merge', '201')).toEqual(expect.arrayContaining(['id', 'kind', 'merged_from', 'contributors']))
   })
 
   it('sharing sends and reads the declared fields', () => {

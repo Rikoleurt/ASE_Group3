@@ -1,6 +1,7 @@
 <script setup>
 // Admins find users and grant or remove the admin and reviewer roles (#80).
 // The server checks the role on every request; this page only hides what it would refuse.
+import VotingRightsEditor from '../components/admin/VotingRightsEditor.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { loadSession, sessionFetch, sessionUser } from '../state/session'
@@ -108,12 +109,15 @@ async function toggle(user, role, event) {
 const EXPORTING = ref('')
 // Anyone can register and correct boxes: by default the export takes admins' and reviewers' copies only (#98).
 const EVERYONE = ref(false)
+// Or each tablet's accepted edition release only: one agreed version per tablet (workbench).
+const ACCEPTED_ONLY = ref(false)
+const VOTING = ref(null) // the user whose voting rights are open
 
 async function download(kind) {
   EXPORTING.value = kind
   ERROR.value = ''
   try {
-    const suffix = EVERYONE.value ? '?everyone=true' : ''
+    const suffix = ACCEPTED_ONLY.value ? '?accepted_only=true' : EVERYONE.value ? '?everyone=true' : ''
     const response = await sessionFetch(`${kind === 'zip' ? '/api/admin/export/corrections.zip' : '/api/admin/export/corrections'}${suffix}`)
     if (!response.ok) throw new Error(await detail(response, 'The export failed. Please try again.'))
     const blob = kind === 'zip' ? await response.blob() : new Blob([JSON.stringify(await response.json(), null, 2)], { type: 'application/json' })
@@ -144,19 +148,23 @@ onMounted(async () => {
     <p v-if="FORBIDDEN" role="alert" class="mt-6 rounded-2xl bg-card p-6">Only admins can see this page.</p>
 
     <template v-else>
-      <p class="mt-2 text-ink/70">
+      <p class="mt-2 text-ink/80">
         Admins manage roles. Reviewers approve or reject sign corrections before they become training labels.
       </p>
 
       <section class="mt-6 rounded-2xl bg-card p-5" aria-labelledby="export-h">
         <h2 id="export-h" class="text-xl font-bold">Training data</h2>
-        <p class="mt-1 text-sm text-ink/70">
+        <p class="mt-1 text-sm text-ink/80">
           Corrected boxes, with approved sign corrections, to train the reader on. JSON matches the format of the
           training set; the YOLO zip has images, labels and the class list.
         </p>
         <label class="mt-3 flex items-center gap-2 text-sm">
           <input v-model="EVERYONE" type="checkbox" data-testid="export-everyone" />
           Include copies by all users, not only admins and reviewers (not reviewed)
+        </label>
+        <label class="mt-2 flex items-center gap-2 text-sm">
+          <input v-model="ACCEPTED_ONLY" type="checkbox" data-testid="export-accepted" />
+          Only each tablet's accepted edition (one agreed version per tablet, instead of every copy)
         </label>
         <div class="mt-3 flex flex-wrap gap-3">
           <button type="button" class="cursor-pointer rounded border border-ink/30 px-4 py-2 hover:bg-ink/5 disabled:opacity-60" :disabled="EXPORTING !== ''" data-testid="export-json" @click="download('json')">
@@ -188,20 +196,22 @@ onMounted(async () => {
       <p v-if="LOADING" role="status" class="mt-6">Loading users…</p>
       <p v-else-if="!ERROR && !USERS.length" class="mt-8 rounded-2xl bg-card p-6">No users found.</p>
 
-      <table v-if="USERS.length" class="mt-6 w-full border-collapse text-left" data-testid="admin-users">
+      <div v-if="USERS.length" class="mt-6 overflow-x-auto">
+      <table class="w-full border-collapse text-left" data-testid="admin-users">
         <caption class="sr-only">Users and their roles</caption>
         <thead>
           <tr class="border-b border-ink/20">
             <th scope="col" class="py-2 pr-4">User</th>
             <th v-for="role in ROLES" :key="role.key" scope="col" class="py-2 pr-4 text-center">{{ role.label }}</th>
+            <th scope="col" class="py-2 pr-4 text-center">Voting</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="user in USERS" :key="user.id" class="border-b border-ink/10" data-testid="admin-user">
             <th scope="row" class="py-2 pr-4 font-normal">
               <span class="font-semibold">{{ user.username }}</span>
-              <span v-if="isSelf(user)" class="text-ink/70"> (you)</span>
-              <span class="block text-sm text-ink/70">{{ user.email }}</span>
+              <span v-if="isSelf(user)" class="text-ink/80"> (you)</span>
+              <span class="block text-sm text-ink/80">{{ user.email }}</span>
             </th>
             <td v-for="role in ROLES" :key="role.key" class="py-2 pr-4 text-center">
               <input
@@ -214,11 +224,18 @@ onMounted(async () => {
                 :data-testid="`role-${role.key}`"
                 @change="toggle(user, role.key, $event)"
               />
-              <span v-if="lockReason(user, role.key)" class="block text-xs text-ink/60">{{ lockReason(user, role.key) }}</span>
+              <span v-if="lockReason(user, role.key)" class="block text-xs text-ink/80">{{ lockReason(user, role.key) }}</span>
+            </td>
+            <td class="py-2 pr-4 text-center">
+              <span v-if="isSelf(user)" class="text-xs text-ink/80">Not your own</span>
+              <button v-else type="button" class="cursor-pointer text-sm underline" :aria-expanded="VOTING?.id === user.id" data-testid="voting-open" @click="VOTING = VOTING?.id === user.id ? null : user">Voting rights</button>
             </td>
           </tr>
         </tbody>
       </table>
+      </div>
+
+      <VotingRightsEditor v-if="VOTING" :key="VOTING.id" :user="VOTING" class="mt-4 max-w-xl" @close="VOTING = null" />
 
       <nav v-if="TOTAL > PAGE_SIZE" aria-label="Pages" class="mt-4 flex items-center gap-4">
         <button type="button" class="cursor-pointer rounded px-3 py-1 hover:bg-bar disabled:opacity-50" :disabled="!PAGES.previous || LOADING" @click="load(OFFSET - PAGE_SIZE)">Previous</button>

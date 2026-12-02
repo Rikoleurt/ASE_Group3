@@ -14,14 +14,16 @@ from mysql.connector import Error as DatabaseError
 from backend.app import corpus, glyph_index, tablet_demo
 from backend.app.routes.community_routes import tablet_response
 from backend.app.auth import AuthenticatedWrite, CurrentUser
-from backend.app.box_edits import GEOMETRY, EditError, same, state
+from backend.app.box_edits import GEOMETRY, EditError, marks_of, same, state
+from backend.app.reading_pipeline.lines import group_lines
 from backend.app.data_controller.analysis_data_controller import describe_sign, read_signs
 from backend.app.data_controller.box_set_data_controller import (BoxSetDataController, MissingChange, NotEditable,
                                                                  StaleVersion)
 from backend.app.data_controller.correction_data_controller import catalogue_sign
 from backend.app.model.analysis import ApiError, DetectedSign
 from backend.app.model.box_set import (Author, BoxChange, BoxChangePage, BoxSet, BoxSetConflict, BoxSetCreate,
-                                       BoxSetEdit, BoxSetSource, BoxState, EditedBox, Reading, Revert)
+                                       BoxMarks, BoxSetEdit, BoxSetSource, BoxSource, BoxState, EditedBox, MergedFrom, Reading,
+                                       Revert)
 from backend.app.model.user import UserPublic
 from backend.app.sharing import REFUSALS, allows, level_of
 
@@ -52,8 +54,26 @@ def _edited(row: dict) -> EditedBox:
         id=row["id"], box=box, sign=row["sign"], origin=row["origin"], model_sign=row["model_sign"],
         model_confidence=row["model_confidence"],
         candidates=json.loads(candidates) if isinstance(candidates, (str, bytes)) else candidates or [],
-        changed=original is None or not same(original, state(box, row["sign"])),
+        changed=original is None or not same(original, state(box, row["sign"], marks=row.get("marks"))),
+        marks=BoxMarks(**marks_of(row.get("marks"))),
+        source=BoxSource(kind=row["source_kind"], box_id=row.get("source_box_id"), copy_id=row.get("source_set_id"), version=row.get("source_version"),
+                         author=row.get("source_author")) if row.get("source_kind") else None,
     )
+
+
+def manual_lines(signs: list[DetectedSign], marks: dict[int, dict]) -> list[list[DetectedSign]] | None:
+    """The lines in the order a scholar set by hand (each box's line, then seq, then left to
+    right), followed by the boxes they did not place, grouped as usual; None when none is set."""
+    placed = [sign for sign in signs if marks.get(sign.id, {}).get("line") is not None]
+    if not placed:
+        return None
+    lines: dict[int, list[DetectedSign]] = {}
+    for sign in placed:
+        lines.setdefault(marks[sign.id]["line"], []).append(sign)
+    ordered = [sorted(line, key=lambda s: (marks[s.id]["seq"] is None, marks[s.id]["seq"] or 0, s.box.x))
+               for _number, line in sorted(lines.items())]
+    rest = [sign for sign in signs if sign not in placed]
+    return ordered + (group_lines(rest) if rest else [])
 
 
 def _reading(boxes: list[EditedBox]) -> Reading:
@@ -66,7 +86,13 @@ def _reading(boxes: list[EditedBox]) -> Reading:
         confidence = box.model_confidence if kept else 100.0
         signs.append(DetectedSign(id=box.id, **describe_sign(box.sign, catalogue), confidence=confidence,
                                   detection_confidence=confidence, box=box.box, candidates=box.candidates))
-    return Reading(**read_signs(signs))
+    marks = {box.id: box.marks.model_dump() for box in boxes}
+    return Reading(**read_signs(signs, grouped=manual_lines(signs, marks), marks=marks))
+
+
+def _merged_from(value) -> list[MergedFrom]:
+    items = json.loads(value) if isinstance(value, (str, bytes)) else value or []
+    return [MergedFrom(**item) for item in items]
 
 
 def build(record: dict) -> BoxSet:
@@ -75,7 +101,9 @@ def build(record: dict) -> BoxSet:
               if record["analysis_id"] is not None else BoxSetSource(kind="tablet", tablet=record["tablet_slug"]))
     return BoxSet(
         id=record["id"], owner=record["owner"], permission=record.get("permission", "owner"),
-        everyone=record.get("everyone") or "none", source=source, start=record["start"], version=record["version"],
+        everyone=record.get("everyone") or "none", source=source, title=record.get("title"),
+        kind=record.get("kind") or "copy", merged_from=_merged_from(record.get("merged_from")),
+        contributors=record.get("contributors") or [], start=record["start"], version=record["version"],
         width=record["width"], height=record["height"], image_url=f"/box-sets/{record['id']}/image",
         created_at=record["created_at"], updated_at=record["updated_at"], boxes=boxes, reading=_reading(boxes),
     )
@@ -121,7 +149,9 @@ def _conflict(controller: BoxSetDataController, set_id: int, level: str) -> JSON
 def create_box_set(request: BoxSetCreate, user: AuthenticatedWrite, controller: Controller,
                    response: Response) -> BoxSet:
     """Open your corrected copy of one of your analyses or of a corpus tablet, making it the first time:
-    an analysis from the model's boxes, a tablet from the model's or the scholars' (`start`)."""
+    an analysis from the model's boxes, a tablet from the model's or the scholars' (`start`).
+    A tablet may have several copies: `new` makes another (with an optional `title`) instead of
+    opening your most recently changed one."""
     if request.tablet is not None:
         set_id, created = _tablet_copy(request, user, controller)
         if not created:
@@ -144,7 +174,7 @@ def create_box_set(request: BoxSetCreate, user: AuthenticatedWrite, controller: 
 def _tablet_copy(request: BoxSetCreate, user: UserPublic, controller: BoxSetDataController) -> tuple[int, bool]:
     slug = request.tablet
     try:
-        existing = controller.find_for_tablet(user.id, slug)
+        existing = None if request.new else controller.find_for_tablet(user.id, slug)
         if existing is not None:
             return existing, False
         index = glyph_index.get_index()
@@ -154,7 +184,8 @@ def _tablet_copy(request: BoxSetCreate, user: UserPublic, controller: BoxSetData
         signs = corpus.scholar_signs(index, slug) if request.start == "scholar" else corpus.model_signs(slug, path)
         width, height = corpus.image_size(path)
         return controller.create_from_tablet(user.id, slug, request.start,
-                                             [sign.model_dump(mode="json") for sign in signs], width, height)
+                                             [sign.model_dump(mode="json") for sign in signs], width, height,
+                                             new=request.new, title=request.title)
     except glyph_index.CorpusMissing as error:
         raise HTTPException(503, str(error)) from error
     except (corpus.ReaderMissing, corpus.ReaderBusy) as error:
@@ -168,7 +199,8 @@ def _tablet_copy(request: BoxSetCreate, user: UserPublic, controller: BoxSetData
 @router.get("/tablets/{slug}/box-set", response_model=BoxSet, responses=ERRORS)
 def tablet_box_set(slug: Annotated[str, Path(pattern=r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$", max_length=64)],
                    user: CurrentUser, controller: Controller) -> BoxSet:
-    """Your corrected copy of a corpus tablet, if you made one (404 otherwise)."""
+    """Your most recently changed copy of a corpus tablet, if you made one (404 otherwise).
+    GET /tablets/{slug}/versions lists all of them."""
     try:
         set_id = controller.find_for_tablet(user.id, slug)
     except DatabaseError as error:
