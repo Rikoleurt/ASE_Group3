@@ -79,6 +79,8 @@ the merge, when a pull request links no issue, links several, or links one that 
 closed or has no story points. Run it locally with
 `PR_BODY="Closes #25" PR_BRANCH=25-x GITHUB_REPOSITORY=Rikoleurt/ASE_Group3 python3 scripts/pr_check.py`.
 
+A **nightly report** (`nightly.yml`, `scripts/issue_report.py`, also runnable by hand from the Actions tab) lists, in its run summary only, tasks closed without story points, stories whose tasks are all closed, and open tasks without points. It changes nothing. Tasks are matched to their story by the *Parent story* field of the task form.
+
 ## Known bugs are tests that fail on purpose
 
 A bug that is reported but not fixed yet gets a test that describes the correct
