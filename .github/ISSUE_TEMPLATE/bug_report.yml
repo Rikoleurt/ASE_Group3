@@ -1,0 +1,68 @@
+name: Bug Report
+description: Something in the application does not work as it should
+title: "[BUG] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      value: |
+        1. 
+        2. 
+        3. 
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment, Screenshots or Logs
+      description: Browser or Node version, operating system, error output.
+      render: text
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - High
+        - Medium
+        - Low
+  - type: dropdown
+    id: points
+    attributes:
+      label: Story Points
+      description: Effort estimate. Leave empty until it is estimated (sprint planning); the PR link check and the KPI velocity read this field.
+      options:
+        - "1"
+        - "2"
+        - "3"
+        - "5"
+        - "8"
+        - "13"
+    validations:
+      required: false
+  - type: input
+    id: sprint
+    attributes:
+      label: Sprint
+      placeholder: e.g. Sprint 3
+    validations:
+      required: false
