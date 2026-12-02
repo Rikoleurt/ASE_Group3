@@ -2,10 +2,11 @@ name: CI
 
 on:
   pull_request:
-    # Also the engineering-quality story branch, so its stacked task PRs are checked.
-    branches: [main, "21-story-*"]
+    # Also the engineering-quality story branch, so its stacked task PRs are checked, and the
+    # integration branch, where merges were landing untested.
+    branches: [main, "21-story-*", integration-testing]
   push:
-    branches: [main]
+    branches: [main, integration-testing]
   workflow_dispatch:
 
 permissions:
