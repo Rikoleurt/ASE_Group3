@@ -9,6 +9,7 @@ let wrapper
 afterEach(() => {
   wrapper?.unmount()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 function render(props = { signs, formulas: [mismatch] }) {
@@ -99,4 +100,61 @@ describe('Tablet overlay', () => {
     render()
     expect(wrapper.get('svg').classes()).toContain('still')
   })
+
+  it('selects a sign on click, Enter or Space, and marks the selected one', async () => {
+    render()
+    await boxes()[1].trigger('click')
+    await boxes()[2].trigger('keydown', { key: 'Enter' })
+    await boxes()[3].trigger('keydown', { key: ' ' })
+    await boxes()[4].trigger('keydown', { key: 'a' })
+    expect(wrapper.emitted('select').map(([sign]) => sign.id)).toEqual([2, 3, 4])
+    expect(wrapper.emitted('select')[0][0]).toEqual(signs[1])
+    expect(boxes()[0].attributes('role')).toBe('button')
+    expect(boxes().map((box) => box.attributes('aria-pressed'))).toEqual(Array(8).fill('false'))
+    await wrapper.setProps({ selectedId: 3 })
+    expect(boxes()[2].classes()).toContain('selected')
+    expect(boxes()[2].attributes('aria-pressed')).toBe('true')
+    expect(boxes()[1].classes()).not.toContain('selected')
+  })
+
+  it('still shows the hover card while selecting', async () => {
+    render()
+    await boxes()[2].trigger('mouseenter')
+    await boxes()[2].trigger('click')
+    expect(wrapper.find('[data-testid="sign-card"]').exists()).toBe(true)
+  })
+})
+
+
+it('keeps the card reachable across the gap and emits the selected occurrence', async () => {
+  vi.useFakeTimers()
+  render({ signs, canDiscuss: true })
+  await boxes()[0].trigger('mouseenter')
+  await boxes()[0].trigger('mouseleave')
+  await vi.advanceTimersByTimeAsync(100)
+  const card = wrapper.get('[data-testid="sign-card"]')
+  await card.trigger('mouseenter')
+  await vi.advanceTimersByTimeAsync(300)
+  expect(wrapper.find('[data-testid="sign-card"]').exists()).toBe(true)
+  await card.get('button').trigger('click')
+  expect(wrapper.emitted('discuss')[0][0]).toEqual(signs[0])
+  await card.trigger('mouseleave')
+  await vi.advanceTimersByTimeAsync(250)
+  expect(wrapper.find('[data-testid="sign-card"]').exists()).toBe(false)
+})
+
+it('lets keyboard users reach the discussion button and return to its box', async () => {
+  wrapper = mount(TabletOverlay, { props: { signs, canDiscuss: true }, attachTo: document.body })
+  boxes()[0].element.focus()
+  await boxes()[0].trigger('focus')
+  await boxes()[0].trigger('keydown', { key: 'Tab' })
+  const button = wrapper.get('[data-testid="sign-card"] button')
+  expect(document.activeElement).toBe(button.element)
+  await button.trigger('keydown', { key: 'Tab', shiftKey: true })
+  expect(document.activeElement).toBe(boxes()[0].element)
+  await boxes()[0].trigger('keydown', { key: 'Tab' })
+  await button.trigger('keydown', { key: 'Tab' })
+  expect(document.activeElement).toBe(boxes()[1].element)
+  await boxes()[1].trigger('keydown', { key: 'Escape' })
+  expect(wrapper.find('[data-testid="sign-card"]').exists()).toBe(false)
 })

@@ -22,7 +22,8 @@ def test_mysql_registration_login_uniqueness_and_seed():
     controller = UserDataController()
     email = f"test-{uuid4().hex}@ase3.com"
     try:
-        with TestClient(app, headers={"X-Requested-With": "ASE"}) as client:
+        # HTTPS, so the session cookie (Secure by default) is sent back on later requests.
+        with TestClient(app, base_url="https://testserver", headers={"X-Requested-With": "ASE"}) as client:
             seed = client.post("/users/login", json={"email": "dev@ase3.com", "password": "dev"})
             assert seed.status_code == 200
             assert "password" not in seed.json()["user"]
@@ -33,10 +34,6 @@ def test_mysql_registration_login_uniqueness_and_seed():
             user = controller.get_by_email(email)
             assert user.id == registered.json()["id"]
             assert user.username == registered.json()["username"] == payload["username"]
-            for field in ("email", "username"):
-                profile_field = client.get(f"/users/{user.id}/{field}")
-                assert profile_field.status_code == 200
-                assert profile_field.json() == {field: payload[field]}
             assert user.password != payload["password"]
             assert verify_password(payload["password"], user.password)
             assert "password" not in registered.json()
@@ -48,6 +45,11 @@ def test_mysql_registration_login_uniqueness_and_seed():
             logged_in = client.post("/users/login", json=login_payload)
             assert logged_in.status_code == 200
             assert logged_in.json()["user"] == registered.json()
+            # Accounts are private: logged in as the new account, it can read its own profile fields.
+            for field in ("email", "username"):
+                profile_field = client.get(f"/users/{user.id}/{field}")
+                assert profile_field.status_code == 200
+                assert profile_field.json() == {field: payload[field]}
             username_login = client.post("/users/login", json={
                 "username": f"  {payload['username'].upper()}  ", "password": payload["password"],
             })

@@ -62,11 +62,18 @@ Repository-relative MP4 links do not produce an inline README player. -->
 | FastAPI backend | Validates requests, runs inference, groups signs into lines, and returns analysis results |
 | Sign detector + classifier | Locates signs, then proposes their identities and readings |
 | Fraction and reading code | Interprets quantities and compares entries with totals |
-| MySQL | Stores user accounts; image analysis does not require the database |
+| MySQL | Stores accounts, sessions, saved analyses, community discussions and comments |
 
 The upload flow is: **image → FastAPI → detector → classifier → line/formula
 analysis → Vue result view**. The corpus-based Tablet Reading view also uses
 transcriptions from lineara.eu.
+
+After analysis, users can publish their tablet and model result to **Community**.
+Discussions and images are publicly readable; commenting requires login. Images
+are retained privately on disk until shared. For existing databases, apply the
+scripts in `backend/app/database/migration-60/` before using this feature. See
+the [community setup guide](docs/community.md) for migration commands, persistent
+image storage, and API details.
 
 ### Code map and checks
 
@@ -169,6 +176,33 @@ Use `SESSION_COOKIE_SECURE=1` in production over HTTPS. See the
 [history API and setup guide](docs/history-api.md) for the migration command,
 session behavior and request specifications. Images and sign crops are not stored.
 
+On the Analysis page, clicking a sign's box opens a form to propose the correct
+sign or flag the reading as uncertain. Corrections are kept for review and never
+change the saved analysis or the model. For an existing database, apply
+[052_sign_correction.sql](backend/app/database/migration-52/052_sign_correction.sql)
+and add `SIGN_REVIEWERS=dev` to `.env`; reviewers decide on the **Review** page. See the
+[sign corrections guide](docs/corrections.md) for the review and export API.
+
+Admins grant and remove the admin and reviewer roles on the **Admin** page; the
+seeded `dev` account is both. For an existing database, apply
+[080_user_roles.sql](backend/app/database/migration-80/080_user_roles.sql). See
+[roles](docs/roles.md) for making the first admin and the admin API.
+
+The **Tablets** page and the glyph pane read the Linear A corpus (transcriptions, the scholars'
+sign boxes and the tablet drawings), which is not in git. Download it once from the
+`corpus-v1` release:
+
+```bash
+python scripts/fetch_corpus.py              # add --with-crops for the sign crops too
+```
+
+Or, logged in as an admin, press **Download the drawings** on the Tablets page: the server runs
+the same download in the background and lists the tablets when it is done. The server needs a
+GitHub token for that (`GITHUB_TOKEN`, or git's saved login), as the repository is private.
+
+The corpus is CC BY-NC-SA 4.0 (lineara.eu / SigLA), not MIT: non-commercial use, keep the
+credit, share derived work under the same licence.
+
 To use an existing MySQL server instead, run `init.sql` as an administrator,
 create a database user with access to `ase3`, and set `MYSQL_HOST`, `MYSQL_PORT`,
 `MYSQL_USER` and `MYSQL_PASSWORD` in `.env`. `MYSQL_ROOT_PASSWORD` is only used
@@ -191,8 +225,11 @@ Stop the application with `Ctrl+C`. Stop the Docker database with:
 docker compose stop mysql
 ```
 
-The trained Linear A sign reader (a sign detector and a classifier) ships as
-assets of the `signs-v1` GitHub release, not in git. Download it into `models/`:
+The trained Linear A sign reader ships as assets of the `reader-v2` GitHub release, not in
+git: the sign detector and classifier (unchanged since `signs-v1`), the reader refinements the
+app applies when they are present (test-time augmentation, train-crop neighbours, frequency
+prior and the sign comparer: `linear_a_reader.json`, `linear_a_bank.npz`, `linear_a_comparer.pt`)
+and the glyph pane's similarity embeddings (`glyph_embeddings.npz`). Download them into `models/`:
 
 ```bash
 uv run --project backend --no-sync python scripts/fetch_models.py
@@ -422,7 +459,39 @@ correctly 69.7% of the time. On HT 13, the demo tablet, 26 of its 27 signs are
 found and 24 are read correctly. The test labels miss some signs (see
 self-training above), so some correct detections still count as false positives.
 
-### Benchmark alternative models
+### Benchmarks
+
+Two complementary benchmarks. **Architectures** (`benchmark.py`, PR #67) trains alternative detectors and
+classifiers and compares them; **readers** (`benchmark/`, below) compares ways of using the trained models
+(test-time augmentation, neighbour votes, the sign comparer…) and publishes them to the app's Benchmarks page.
+
+#### Compare readers (`benchmark/`)
+
+```bash
+python -m benchmark.run                         # every reader in benchmark/models.yaml, val split
+python -m benchmark.report runs/benchmark/<stamp>-val
+```
+
+`benchmark/models.yaml` lists the readers; one with missing weights is skipped.
+Each is scored on the same tablets in up to three stages, so errors can be traced
+to finding or to naming signs:
+
+| Stage | What is measured |
+|---|---|
+| Detection | precision, recall and AP50 (IoU 0.5), across a sweep of detection thresholds |
+| Naming on the true boxes | top-1/3/5, per-sign (macro) top-1, top-1 by number of training examples and by role, calibration error, accuracy when answering only for the most confident signs |
+| End to end | the `evaluate.py` rates, at the app's threshold of 0.25 |
+
+It also records CPU latency per tablet (2 threads, as in the app), weight size and
+training time. Every rate has a 95% interval from resampling whole tablets, and each
+model is compared with `signs-v1` on the *same* resampled tablets: a difference whose
+interval excludes zero is reported as `better` or `worse`, otherwise `tie`.
+
+`report` writes `report.md` (tables, best first) and charts. Choose models on `val`;
+`--split test --final` is for final candidates and every test run is logged in
+`runs/benchmark/test_runs.csv`. `benchmark/benchmark.ipynb` runs both steps.
+
+#### Benchmark alternative models (`benchmark.py`)
 
 `benchmark.py` trains several detectors and classifiers with the same recipe and
 scores them on the same test tablets (`python benchmark.py detect|classify|end2end|report`).
