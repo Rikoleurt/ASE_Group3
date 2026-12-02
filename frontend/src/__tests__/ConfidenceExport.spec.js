@@ -8,6 +8,7 @@ import {
   exportJson,
   exportName,
   layout,
+  MIN_WIDTH,
   visibleSigns,
 } from '../components/analysis/analysisExport.js'
 import { analysis, mismatch, signs } from './analysisFixture.js'
@@ -36,10 +37,10 @@ function readBlob(blob) {
 }
 
 /** A canvas context that records every call as [name, ...arguments]. */
-function recordingContext() {
+function recordingContext(charWidth = 6) {
   const calls = []
   const ctx = new Proxy(
-    { measureText: (text) => ({ width: text.length * 6 }) },
+    { measureText: (text) => ({ width: text.length * charWidth }) },
     {
       get: (target, name) => target[name] ?? ((...args) => calls.push([name, ...args])),
       set: (target, name, value) => {
@@ -94,16 +95,56 @@ describe('confidence filter and export helpers', () => {
     expect(text).toContain('Syllable')
     expect(text).toContain('KU-RO (total)')
     expect(text).toContain('The fractions do not balance')
-    expect(text).toContain('  The fractions are off by 1/2')
+    expect(text).toContain('The fractions are off by 1/2')
     // The dashed formula box comes first: its box padded by a quarter of the 20 px unit.
     expect(calls.find(([name]) => name === 'strokeRect').slice(1)).toEqual([95, 195, 310, 970])
   })
 
   it('makes room for the footer below the tablet', () => {
-    const size = layout(1000, 2000, [mismatch])
+    const size = layout(recordingContext().ctx, 1000, 2000, [mismatch])
     expect(size.width).toBe(1000)
     expect(size.height).toBeGreaterThan(2000)
-    expect(layout(1000, 2000, []).height).toBeLessThan(size.height)
+    expect(layout(recordingContext().ctx, 1000, 2000, []).height).toBeLessThan(size.height)
+  })
+
+  it('widens the canvas for a narrow tablet and centres the image on it', () => {
+    const { ctx, calls } = recordingContext()
+    const size = layout(ctx, 300, 600, [mismatch])
+    expect(size.width).toBe(MIN_WIDTH)
+    expect(size.left).toBe((MIN_WIDTH - 300) / 2)
+
+    drawAnnotated(ctx, {}, { width: 300, height: 600, signs, formulas: [mismatch] })
+    expect(calls.find(([name]) => name === 'drawImage').slice(2)).toEqual([210, 0, 300, 600])
+  })
+
+  it('wraps a long equation step instead of cutting it off', () => {
+    const step = Array.from({ length: 60 }, (_, index) => `term${index}`).join(' + ')
+    const formula = { ...mismatch, steps: [step] }
+    const { ctx, calls } = recordingContext()
+    const size = layout(ctx, 1000, 2000, [formula])
+
+    const wrapped = size.text.filter(({ text }) => text.includes('term'))
+    expect(wrapped.length).toBeGreaterThan(1)
+    expect(wrapped.map(({ text }) => text).join(' ')).toBe(step)
+    expect(Math.max(...wrapped.map(({ text }) => text.length * 6))).toBeLessThanOrEqual(
+      1000 - 2 * size.unit,
+    )
+    // Every wrapped line is drawn, and the canvas is tall enough for the last one.
+    drawAnnotated(ctx, {}, { width: 1000, height: 2000, signs: [], formulas: [formula] })
+    const drawn = calls.filter(([name]) => name === 'fillText')
+    expect(drawn.map(([, line]) => line)).toEqual(
+      expect.arrayContaining(wrapped.map(({ text }) => text)),
+    )
+    expect(Math.max(...drawn.map(([, , , y]) => y))).toBeLessThan(size.height)
+  })
+
+  it('wraps the legend onto more rows when the labels are wide', () => {
+    const { ctx } = recordingContext(60)
+    const size = layout(ctx, 1000, 2000, [])
+    expect(Math.max(...size.legend.map(({ row }) => row))).toBeGreaterThan(0)
+    for (const { x, label } of size.legend) {
+      expect(x + size.unit * 1.4 + label.length * 60).toBeLessThanOrEqual(size.width)
+    }
   })
 })
 
@@ -185,8 +226,8 @@ describe('export button', () => {
       .trigger('click')
     await flushPromises()
 
-    expect(canvases[0].width).toBe(500)
-    expect(canvases[0].height).toBe(layout(500, 1000, analysis.formulas).height)
+    expect(canvases[0].width).toBe(MIN_WIDTH)
+    expect(canvases[0].height).toBe(layout(ctx, 500, 1000, analysis.formulas).height)
     expect(calls.filter(([name]) => name === 'strokeRect')).toHaveLength(signs.length + 1)
     expect(saved[0].filename).toBe('tablet-analysis.png')
     expect(saved[0].blob.type).toBe('image/png')

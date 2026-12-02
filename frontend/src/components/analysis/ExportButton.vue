@@ -42,8 +42,8 @@ async function exportAsPng() {
     const width = image.naturalWidth || props.analysis.width
     const height = image.naturalHeight || props.analysis.height
     const formulas = props.analysis.formulas ?? []
-    const size = layout(width, height, formulas)
     const canvas = document.createElement('canvas')
+    const size = layout(canvas.getContext('2d'), width, height, formulas)
     canvas.width = size.width
     canvas.height = size.height
     drawAnnotated(canvas.getContext('2d'), image, {
