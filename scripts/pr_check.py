@@ -20,16 +20,24 @@ import subprocess
 import sys
 
 CLOSING = re.compile(
-    r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:[\w.-]+/[\w.-]+)?#(\d+)",
+    r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:([\w.-]+/[\w.-]+))?#(\d+)",
     re.I,
 )
 BRANCH = re.compile(r"^(\d+)-")
 POINTS = re.compile(r"^#{2,3}\s*Story Points\s*\n+\s*(\S[^\n]*)", re.I | re.M)
 
 
-def linked_issues(body: str, branch: str) -> list[int]:
-    """Issue numbers a PR links to: closing keywords in the body, plus the branch's number."""
-    found = {int(n) for n in CLOSING.findall(body or "")}
+def linked_issues(body: str, branch: str, repo: str | None = None) -> list[int]:
+    """Issue numbers of this repository that a PR links to.
+
+    Closing keywords in the body count, plus the branch's number. A reference qualified
+    with another repository (`Closes other/project#25`) is not an issue here and is ignored.
+    """
+    found = {
+        int(number)
+        for owner_repo, number in CLOSING.findall(body or "")
+        if not owner_repo or repo is None or owner_repo.lower() == repo.lower()
+    }
     if match := BRANCH.match(branch or ""):
         found.add(int(match.group(1)))
     return sorted(found)
@@ -89,8 +97,9 @@ def main() -> int:
     if os.environ.get("PR_AUTHOR", "").endswith("[bot]"):
         print("Bot pull request; skipped.")
         return 0
-    links = linked_issues(body, branch)
-    found = problems(links, gh_fetch(os.environ["GITHUB_REPOSITORY"]))
+    repo = os.environ["GITHUB_REPOSITORY"]
+    links = linked_issues(body, branch, repo)
+    found = problems(links, gh_fetch(repo))
     lines = ["### PR link check", ""]
     if found:
         lines += [f"- ⚠️ {problem}" for problem in found]

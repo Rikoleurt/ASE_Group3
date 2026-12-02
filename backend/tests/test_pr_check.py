@@ -18,6 +18,15 @@ def test_closing_keywords_and_the_branch_number_both_link():
     assert pr_check.linked_issues(body, "25-task-formatting-standard") == [25, 26, 27]
 
 
+def test_references_to_other_repositories_are_not_local_issues():
+    body = "Closes other/project#25, closes Rikoleurt/ASE_Group3#7, fixes #8"
+    assert pr_check.linked_issues(body, "", "Rikoleurt/ASE_Group3") == [7, 8]
+    assert (
+        pr_check.linked_issues("Closes other/project#25", "", "Rikoleurt/ASE_Group3")
+        == []
+    )
+
+
 def test_branch_alone_links_and_unrelated_numbers_do_not():
     assert pr_check.linked_issues("See #99 for context", "66-reader-refinements") == [
         66
