@@ -40,7 +40,9 @@ def corpus_crops() -> list[tuple[str, int, str, Path]]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=ROOT / "models" / "glyph_embeddings.npz")
-    parser.add_argument("--backbone", choices=glyphembed.BACKBONES, default=glyphembed.DEFAULT_BACKBONE)
+    parser.add_argument(
+        "--backbone", choices=glyphembed.BACKBONES, default=glyphembed.DEFAULT_BACKBONE
+    )
     parser.add_argument("--weights", type=Path, default=ROOT / "models" / "linear_a_classifier.pt")
     parser.add_argument("--batch", type=int, default=64)
     parser.add_argument("--threads", type=int, default=2)
@@ -61,9 +63,11 @@ def main() -> int:
     print(f"embedding {len(rows)} crops with {args.backbone} ({args.weights.name})", flush=True)
     chunks, started = [], time.perf_counter()
     for start in range(0, len(rows), 512):  # bound memory: masks are loaded 512 at a time
-        part = rows[start:start + 512]
+        part = rows[start : start + 512]
         chunks.append(glyphembed.embed_inks(model, [load_mask(row[3]) for row in part], args.batch))
-        print(f"  {start + len(part)}/{len(rows)}  {time.perf_counter() - started:.0f}s", flush=True)
+        print(
+            f"  {start + len(part)}/{len(rows)}  {time.perf_counter() - started:.0f}s", flush=True
+        )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
         args.out,

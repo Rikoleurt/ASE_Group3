@@ -18,10 +18,14 @@ from la import cropsplus
 
 from backend.app.reading_pipeline.glyphs import glyph
 
-parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+parser = argparse.ArgumentParser(
+    description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+)
 parser.add_argument("--out", type=Path, default=cropsplus.PLUS_DIR)
 parser.add_argument("--no-drawings", action="store_true")
 parser.add_argument("--no-font", action="store_true")
 args = parser.parse_args()
-report = cropsplus.build_crops_plus(glyph, out=args.out, drawings=not args.no_drawings, font=not args.no_font)
+report = cropsplus.build_crops_plus(
+    glyph, out=args.out, drawings=not args.no_drawings, font=not args.no_font
+)
 print(json.dumps(report["plus"], indent=1)[:2000])

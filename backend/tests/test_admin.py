@@ -1,4 +1,5 @@
 """Admin roles (#80): who may manage roles, what the routes accept, and the session flags."""
+
 from unittest.mock import MagicMock
 
 import pytest
@@ -16,9 +17,21 @@ ROW = {"id": 9, "username": "anouk", "email": "anouk@ase3.com", "is_admin": 0, "
 
 
 def logged_in(monkeypatch, admin=False, reviewer=False, username="boss", csrf=True):
-    monkeypatch.setattr(UserDataController, "get_session_user", lambda self, digest: Account(
-        id=7, email=f"{username}@ase3.com", username=username, is_admin=admin, is_reviewer=reviewer)
-        if digest == token_hash(TOKEN) else None)
+    monkeypatch.setattr(
+        UserDataController,
+        "get_session_user",
+        lambda self, digest: (
+            Account(
+                id=7,
+                email=f"{username}@ase3.com",
+                username=username,
+                is_admin=admin,
+                is_reviewer=reviewer,
+            )
+            if digest == token_hash(TOKEN)
+            else None
+        ),
+    )
     client = TestClient(app)
     client.cookies.set(COOKIE_NAME, TOKEN)
     if csrf:
@@ -64,8 +77,19 @@ def test_admin_lists_users_with_their_roles(admin, controller, monkeypatch):
     monkeypatch.setenv("SIGN_REVIEWERS", "anouk")
     response = admin.get("/admin/users", params={"q": "  ano ", "limit": 10, "offset": 20})
     assert response.status_code == 200
-    assert response.json() == {"total": 1, "items": [{"id": 9, "username": "anouk", "email": "anouk@ase3.com",
-                                                      "admin": False, "reviewer": True, "reviewer_from_env": True}]}
+    assert response.json() == {
+        "total": 1,
+        "items": [
+            {
+                "id": 9,
+                "username": "anouk",
+                "email": "anouk@ase3.com",
+                "admin": False,
+                "reviewer": True,
+                "reviewer_from_env": True,
+            }
+        ],
+    }
     controller.list_users.assert_called_once_with("ano", 10, 20)
 
 

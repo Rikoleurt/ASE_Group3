@@ -4,6 +4,7 @@ The same download as `python scripts/fetch_corpus.py`: transcriptions, the schol
 the tablet drawings, into fraction-solver/. It runs in a background thread, one at a time; the
 page polls `status()` until it ends. Files already present are kept.
 """
+
 import logging
 from threading import Lock, Thread
 

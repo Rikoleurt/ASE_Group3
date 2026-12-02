@@ -52,13 +52,29 @@ watch(() => props.discussionId, load, { immediate: true })
 
 <template>
   <div class="inline-flex items-center gap-2" role="group" aria-label="Vote on this discussion">
-    <button type="button" :aria-pressed="myVote === 1" aria-label="Upvote" :disabled="pending"
+    <button
+      type="button"
+      :aria-pressed="myVote === 1"
+      aria-label="Upvote"
+      :disabled="pending"
       class="cursor-pointer rounded px-2 py-1 hover:bg-bar disabled:opacity-60"
-      :class="myVote === 1 ? 'bg-bar font-bold' : ''" @click="vote(1)">▲</button>
+      :class="myVote === 1 ? 'bg-bar font-bold' : ''"
+      @click="vote(1)"
+    >
+      ▲
+    </button>
     <span class="min-w-8 text-center font-semibold" aria-live="polite">{{ score }}</span>
-    <button type="button" :aria-pressed="myVote === -1" aria-label="Downvote" :disabled="pending"
+    <button
+      type="button"
+      :aria-pressed="myVote === -1"
+      aria-label="Downvote"
+      :disabled="pending"
       class="cursor-pointer rounded px-2 py-1 hover:bg-bar disabled:opacity-60"
-      :class="myVote === -1 ? 'bg-bar font-bold' : ''" @click="vote(-1)">▼</button>
+      :class="myVote === -1 ? 'bg-bar font-bold' : ''"
+      @click="vote(-1)"
+    >
+      ▼
+    </button>
     <span v-if="error" role="alert" class="text-sm text-red-900">{{ error }}</span>
   </div>
 </template>

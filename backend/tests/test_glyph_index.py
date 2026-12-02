@@ -7,7 +7,11 @@ from backend.tests.glyph_fixtures import DOCS, embeddings, index
 def test_occurrences_grouped_by_sign_with_boxes_and_safe_slugs_only():
     idx = index()
     assert idx.counts() == {"AB01": 1, "AB77": 7}  # the "a b" slug is not a valid tablet id
-    assert [(o.slug, o.position) for o in idx.by_sign["AB77"]][:3] == [("HT-1", 1), ("HT-2", 1), ("HT-2", 4)]
+    assert [(o.slug, o.position) for o in idx.by_sign["AB77"]][:3] == [
+        ("HT-1", 1),
+        ("HT-2", 1),
+        ("HT-2", 4),
+    ]
     first = idx.lookup("HT-1", 1)
     assert first.tablet == "HT 1" and first.has_crop and first.box == (0.1, 0.1, 0.1, 0.2)
     assert idx.lookup("HT-2", 4).has_crop is False and idx.lookup("HT-2", 4).box is None
@@ -45,7 +49,9 @@ def test_default_order_is_typical_first_and_far_glyph_is_flagged():
 
 def test_vector_for_a_different_sign_is_ignored():
     data = embeddings()
-    data["sign"] = np.array(["AB01"] * len(data["sign"]))  # a stale file whose labels no longer match
+    data["sign"] = np.array(
+        ["AB01"] * len(data["sign"])
+    )  # a stale file whose labels no longer match
     idx = GlyphIndex(DOCS, [], data)
     assert idx.vector_of("HT-1", 1) is None
     assert idx.vector_of("HT-1", 2) is not None

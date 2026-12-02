@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw
 from backend.app import sketch_search
 from backend.app.data_controller import correction_data_controller
 from backend.app.main import app
+from backend.app.routes import glyph_routes
 from backend.app.model.correction import CatalogueSign
 from backend.app.rate_limit import SKETCHES
 from la import glyphembed
@@ -58,19 +59,19 @@ def test_dark_strokes_on_white_work_too():
 @pytest.fixture
 def client(monkeypatch):
     SKETCHES.reset()
-    monkeypatch.setattr(
-        correction_data_controller,
-        "catalogue",
-        lambda: [
-            CatalogueSign(
-                sign="AB81",
-                name="AB81 (ku)",
-                glyph="\U00010642",
-                reading="ku",
-                preview_url="/glyphs/AB81/preview.png",
-            )
-        ],
-    )
+    known = [
+        CatalogueSign(
+            sign="AB81",
+            name="AB81 (ku)",
+            glyph="\U00010642",
+            reading="ku",
+            preview_url="/glyphs/AB81/preview.png",
+        )
+    ]
+    # The route imported catalogue by name, so patch its copy too (CI has no trained reader, so
+    # no catalogue file: without this the names come back unread).
+    monkeypatch.setattr(correction_data_controller, "catalogue", lambda: known)
+    monkeypatch.setattr(glyph_routes, "catalogue", lambda: known)
     with TestClient(app) as client:
         yield client
     SKETCHES.reset()

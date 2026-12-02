@@ -1,4 +1,5 @@
 """The Tablets page's download button: admins fetch the corpus-v1 release onto the server."""
+
 from threading import Event
 
 import pytest
@@ -39,8 +40,14 @@ def test_an_admin_downloads_and_the_list_and_index_are_refreshed(monkeypatch):
         assert client.get("/tablets/download").json() == {"state": "idle", "log": [], "error": None}
         started = client.post("/tablets/download")
         assert started.status_code == 202 and started.json()["state"] in ("running", "done")
-        assert wait_until_finished(client) == {"state": "done", "error": None, "log": [
-            "downloading linear_a_corpus.zip (1.9 MB)…", "  unpacked 1885 file(s) into fraction-solver/"]}
+        assert wait_until_finished(client) == {
+            "state": "done",
+            "error": None,
+            "log": [
+                "downloading linear_a_corpus.zip (1.9 MB)…",
+                "  unpacked 1885 file(s) into fraction-solver/",
+            ],
+        }
     assert calls == [True]
     assert corpus._drawn == {} and glyph_index._index is None  # listed and indexed again
 
@@ -58,7 +65,9 @@ def test_a_second_download_waits_for_the_first(monkeypatch):
 
 def test_a_failure_is_reported(monkeypatch):
     def fetch(log):
-        raise fetch_corpus.FetchError("Cannot read release corpus-v1: HTTP 404 (set GITHUB_TOKEN: the repository is private)")
+        raise fetch_corpus.FetchError(
+            "Cannot read release corpus-v1: HTTP 404 (set GITHUB_TOKEN: the repository is private)"
+        )
 
     monkeypatch.setattr(fetch_corpus, "fetch", fetch)
     with logged_in(monkeypatch, admin=True) as client:
@@ -75,7 +84,11 @@ def test_an_unexpected_error_is_reported_without_details(monkeypatch):
     with logged_in(monkeypatch, admin=True) as client:
         client.post("/tablets/download")
         status = wait_until_finished(client)
-    assert status == {"state": "failed", "log": [], "error": "The download failed (OSError). See the server log."}
+    assert status == {
+        "state": "failed",
+        "log": [],
+        "error": "The download failed (OSError). See the server log.",
+    }
 
 
 def test_only_admins_with_the_csrf_token_can_download(monkeypatch):

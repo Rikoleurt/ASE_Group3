@@ -54,8 +54,12 @@ class Occurrence:
 
 
 class GlyphIndex:
-    def __init__(self, docs: dict[str, dict], annotations: list[dict] | None = None,
-                 embeddings: dict | None = None) -> None:
+    def __init__(
+        self,
+        docs: dict[str, dict],
+        annotations: list[dict] | None = None,
+        embeddings: dict | None = None,
+    ) -> None:
         boxes: dict[tuple[str, int], tuple[float, float, float, float]] = {}
         for tablet in annotations or []:
             width, height = tablet.get("width"), tablet.get("height")
@@ -64,7 +68,11 @@ class GlyphIndex:
             for sign in tablet.get("signs") or []:
                 x0, y0, x1, y1 = sign["xyxy"]
                 boxes[(tablet["tablet"], int(sign["position"]))] = (
-                    x0 / width, y0 / height, (x1 - x0) / width, (y1 - y0) / height)
+                    x0 / width,
+                    y0 / height,
+                    (x1 - x0) / width,
+                    (y1 - y0) / height,
+                )
         self.by_sign: dict[str, list[Occurrence]] = {}
         self.by_key: dict[tuple[str, int], Occurrence] = {}
         self.slugs: dict[str, str] = {}  # slug -> corpus id
@@ -79,9 +87,15 @@ class GlyphIndex:
                     continue
                 position = int(sign["position"])
                 occurrence = Occurrence(
-                    tablet=tablet, slug=slug, position=position, sign=sign_id,
-                    reading=sign.get("reading"), role=sign.get("role"),
-                    has_crop=bool(sign.get("image")), box=boxes.get((tablet, position)))
+                    tablet=tablet,
+                    slug=slug,
+                    position=position,
+                    sign=sign_id,
+                    reading=sign.get("reading"),
+                    role=sign.get("role"),
+                    has_crop=bool(sign.get("image")),
+                    box=boxes.get((tablet, position)),
+                )
                 self.by_sign.setdefault(sign_id, []).append(occurrence)
                 self.by_key[(slug, position)] = occurrence
         for items in self.by_sign.values():
@@ -118,8 +132,11 @@ class GlyphIndex:
             self.vectors[key] = vector
             self.z[key] = float(score)
         self.centre = clustering.centres(sub, labels_array)
-        self.embedding_info = {"model": str(data.get("model", "")),
-                               "weights_sha256": str(data.get("weights_sha256", "")), "vectors": len(rows)}
+        self.embedding_info = {
+            "model": str(data.get("model", "")),
+            "weights_sha256": str(data.get("weights_sha256", "")),
+            "vectors": len(rows),
+        }
 
     # --- queries -------------------------------------------------------------------------
 
@@ -144,8 +161,9 @@ class GlyphIndex:
             self._typical[sign] = next((o for o, _ in ranked if o.has_crop or o.box), None)
         return self._typical[sign]
 
-    def ranked(self, sign: str, reference: np.ndarray | None = None
-               ) -> tuple[str, list[tuple[Occurrence, float | None]]]:
+    def ranked(
+        self, sign: str, reference: np.ndarray | None = None
+    ) -> tuple[str, list[tuple[Occurrence, float | None]]]:
         """(ranked_by, [(occurrence, cosine similarity or None)]), best match first.
 
         `reference` is a unit vector; without one the sign's own centre is used, so the
@@ -165,7 +183,9 @@ class GlyphIndex:
         for o in items:
             vector = self.vectors.get((o.slug, o.position))
             scored.append((o, None if vector is None else float(vector @ reference)))
-        scored.sort(key=lambda pair: (pair[1] is None, -(pair[1] or 0.0), pair[0].slug, pair[0].position))
+        scored.sort(
+            key=lambda pair: (pair[1] is None, -(pair[1] or 0.0), pair[0].slug, pair[0].position)
+        )
         return mode, scored
 
     def vector_of(self, slug: str, position: int) -> np.ndarray | None:
@@ -196,7 +216,9 @@ def get_index() -> GlyphIndex:
         if _index is None:
             if not fetch.CACHE_DIR.is_dir() or next(fetch.CACHE_DIR.glob("*.json"), None) is None:
                 raise CorpusMissing("The cached lineara.eu corpus is not installed on this server.")
-            annotations = json.loads(ANNOTATIONS.read_text(encoding="utf-8")) if ANNOTATIONS.is_file() else []
+            annotations = (
+                json.loads(ANNOTATIONS.read_text(encoding="utf-8")) if ANNOTATIONS.is_file() else []
+            )
             _index = GlyphIndex(fetch.load_cached(), annotations, _load_embeddings(EMBEDDINGS))
         return _index
 
@@ -223,7 +245,9 @@ def embed_crop(data: bytes) -> np.ndarray:
         import torch
 
         torch.set_num_threads(tablet_demo.INFERENCE_THREADS)
-        vector = glyphembed.embed_inks(_classifier(str(weights.resolve()), weights.stat().st_mtime_ns), [ink])[0]
+        vector = glyphembed.embed_inks(
+            _classifier(str(weights.resolve()), weights.stat().st_mtime_ns), [ink]
+        )[0]
     return clustering.normalise(vector[None, :])[0]
 
 
@@ -241,4 +265,3 @@ def tracing_path(slug: str) -> Path | None:
         return None
     path = signboxes.image_path(doc, url)
     return path if path.is_file() else None
-

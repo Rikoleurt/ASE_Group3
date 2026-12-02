@@ -14,6 +14,7 @@ admin or a reviewer, the people who already vet sign corrections) are exported; 
 includes the rest, marked untrusted (#98). `accepted_only` exports instead each tablet's accepted
 edition release (workbench, story E): one clean version per tablet, as images named edition-<id>.
 """
+
 import json
 import tempfile
 import zipfile
@@ -39,16 +40,22 @@ class ExportDataController(DataController):
                     "s.updated_at, a.filename, i.storage_key, a.format, u.username AS owner_username, u.is_admin, u.is_reviewer "
                     "FROM box_set s JOIN `user` u ON u.id = s.owner_id "
                     "LEFT JOIN analysis a ON a.id = s.analysis_id LEFT JOIN analysis_image i ON i.analysis_id = a.id "
-                    "ORDER BY s.id")
+                    "ORDER BY s.id"
+                )
                 copies = cursor.fetchall()
                 cursor.execute(
                     "SELECT set_id, id, x, y, w, h, sign, origin, original_x, original_y, original_w, original_h, "
-                    "model_sign FROM box WHERE deleted = FALSE ORDER BY set_id, id")
+                    "model_sign FROM box WHERE deleted = FALSE ORDER BY set_id, id"
+                )
                 boxes = cursor.fetchall()
             finally:
                 cursor.close()
         for copy in copies:
-            admin, reviewer, username = copy.pop("is_admin"), copy.pop("is_reviewer"), copy.pop("owner_username")
+            admin, reviewer, username = (
+                copy.pop("is_admin"),
+                copy.pop("is_reviewer"),
+                copy.pop("owner_username"),
+            )
             copy["owner_trusted"] = bool(admin or reviewer or reviewer_from_env(username or ""))
         if not everyone:
             copies = [copy for copy in copies if copy["owner_trusted"]]
@@ -61,8 +68,12 @@ class ExportDataController(DataController):
 
 
 def _xyxy(box: dict, width: int, height: int) -> list[int]:
-    return [round(box["x"] * width), round(box["y"] * height),
-            round((box["x"] + box["w"]) * width), round((box["y"] + box["h"]) * height)]
+    return [
+        round(box["x"] * width),
+        round(box["y"] * height),
+        round((box["x"] + box["w"]) * width),
+        round((box["y"] + box["h"]) * height),
+    ]
 
 
 def _changed(box: dict) -> bool:
@@ -81,23 +92,33 @@ def corrections(copies: list[dict], label_corrections: list) -> dict:
     """The JSON export."""
     exported = []
     for copy in copies:
-        exported.append({
-            "copy_id": copy["id"],
-            "owner_id": copy["owner_id"],
-            "owner_trusted": copy.get("owner_trusted", False),
-            "source": "analysis" if copy["analysis_id"] is not None else "tablet",
-            "analysis_id": copy["analysis_id"],
-            "filename": copy["filename"],
-            "tablet": copy["tablet_slug"],
-            "start": copy["start"],
-            "version": copy["version"],
-            "width": copy["width"],
-            "height": copy["height"],
-            "image": f"images/{_image_name(copy)}",
-            "signs": [{"box_id": box["id"], "sign": box["sign"], "xyxy": _xyxy(box, copy["width"], copy["height"]),
-                       "origin": box["origin"], "changed": _changed(box), "original_sign": box["model_sign"]}
-                      for box in copy["boxes"]],
-        })
+        exported.append(
+            {
+                "copy_id": copy["id"],
+                "owner_id": copy["owner_id"],
+                "owner_trusted": copy.get("owner_trusted", False),
+                "source": "analysis" if copy["analysis_id"] is not None else "tablet",
+                "analysis_id": copy["analysis_id"],
+                "filename": copy["filename"],
+                "tablet": copy["tablet_slug"],
+                "start": copy["start"],
+                "version": copy["version"],
+                "width": copy["width"],
+                "height": copy["height"],
+                "image": f"images/{_image_name(copy)}",
+                "signs": [
+                    {
+                        "box_id": box["id"],
+                        "sign": box["sign"],
+                        "xyxy": _xyxy(box, copy["width"], copy["height"]),
+                        "origin": box["origin"],
+                        "changed": _changed(box),
+                        "original_sign": box["model_sign"],
+                    }
+                    for box in copy["boxes"]
+                ],
+            }
+        )
     return {
         "exported_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "copies": exported,
@@ -136,11 +157,19 @@ def yolo_zip(copies: list[dict], label_corrections: list) -> str:
                 continue
             name = _image_name(copy)
             archive.write(path, f"images/{name}")
-            lines = [f"{index[box['sign']]} {box['x'] + box['w'] / 2:.6f} {box['y'] + box['h'] / 2:.6f} "
-                     f"{box['w']:.6f} {box['h']:.6f}" for box in copy["boxes"] if box["sign"]]
-            archive.writestr(f"labels/{Path(name).stem}.txt", "\n".join(lines) + ("\n" if lines else ""))
+            lines = [
+                f"{index[box['sign']]} {box['x'] + box['w'] / 2:.6f} {box['y'] + box['h'] / 2:.6f} "
+                f"{box['w']:.6f} {box['h']:.6f}"
+                for box in copy["boxes"]
+                if box["sign"]
+            ]
+            archive.writestr(
+                f"labels/{Path(name).stem}.txt", "\n".join(lines) + ("\n" if lines else "")
+            )
         archive.writestr("classes.txt", "\n".join(classes) + "\n")
         data["missing_images"] = missing
-        data["unnamed_boxes_left_out"] = sum(1 for copy in copies for box in copy["boxes"] if not box["sign"])
+        data["unnamed_boxes_left_out"] = sum(
+            1 for copy in copies for box in copy["boxes"] if not box["sign"]
+        )
         archive.writestr("corrections.json", json.dumps(data, indent=2, ensure_ascii=False))
     return handle.name

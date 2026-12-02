@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import GlyphGrid from '../components/benchmarks/GlyphGrid.vue'
 
-const row = (over) => ({ n: 4, id_correct: 1, e2e_n: 4, e2e_correct: 1, role: 'logogram', bucket: '2-4', confused_with: [], ...over })
+const row = (over) => ({
+  n: 4,
+  id_correct: 1,
+  e2e_n: 4,
+  e2e_correct: 1,
+  role: 'logogram',
+  bucket: '2-4',
+  confused_with: [],
+  ...over,
+})
 
 describe('GlyphGrid', () => {
   it('shows a corpus drawing for a sign with no Unicode character, and the ID when it cannot load', async () => {

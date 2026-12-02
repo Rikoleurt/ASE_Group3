@@ -1,4 +1,5 @@
 """Private tablet files. Only authorized API routes expose these files."""
+
 import os
 import re
 from io import BytesIO
@@ -13,7 +14,11 @@ from backend.app.model.analysis import Box
 
 def crop_symbol(key: str, box: Box) -> bytes:
     """Return only the saved detection's pixels as PNG, without storing a copy."""
-    if not all(isfinite(value) for value in (box.x, box.y, box.w, box.h)) or box.w <= 0 or box.h <= 0:
+    if (
+        not all(isfinite(value) for value in (box.x, box.y, box.w, box.h))
+        or box.w <= 0
+        or box.h <= 0
+    ):
         raise ValueError("Invalid symbol box.")
     # Uploads have already been decoded and validated before entering storage.
     with Image.open(image_path(key)) as source:
@@ -32,7 +37,9 @@ def crop_symbol(key: str, box: Box) -> bytes:
 def image_path(key: str) -> Path:
     if not re.fullmatch(r"[0-9a-f]{32}\.(png|jpg)", key):
         raise ValueError("Invalid image key")
-    root = Path(os.getenv("TABLET_STORAGE_DIR", Path(__file__).resolve().parents[2] / "storage" / "tablets"))
+    root = Path(
+        os.getenv("TABLET_STORAGE_DIR", Path(__file__).resolve().parents[2] / "storage" / "tablets")
+    )
     return root.resolve() / key
 
 

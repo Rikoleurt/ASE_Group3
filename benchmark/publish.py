@@ -34,13 +34,24 @@ from benchmark.run import load_records
 
 HISTORY = ROOT / "benchmark" / "history"
 SCHEMA = 1
-HEADLINE = ("read_top1", "read_top3", "precision", "recall", "ap50",
-            "id_top1", "id_top3", "id_top5", "id_macro_top1", "id_ece")
+HEADLINE = (
+    "read_top1",
+    "read_top3",
+    "precision",
+    "recall",
+    "ap50",
+    "id_top1",
+    "id_top3",
+    "id_top5",
+    "id_macro_top1",
+    "id_ece",
+)
 
 
 def _glyph(sign: str) -> str | None:
     try:
         from backend.app.reading_pipeline.glyphs import glyph
+
         return glyph(sign)
     except Exception:  # noqa: BLE001 - the glyph is decoration; publishing must not fail on it
         return None
@@ -56,6 +67,7 @@ def _drawings() -> dict[str, dict]:
     """
     try:
         from la import fetch, signboxes
+
         docs = fetch.load_cached()
     except Exception:  # noqa: BLE001 - decoration only, like the glyph
         return {}
@@ -87,8 +99,17 @@ def role_counts(records: list[M.TabletRecord]) -> dict[str, int]:
 
 def per_sign(records: list[M.TabletRecord]) -> list[dict]:
     """Per sign ID: attestations, named correctly on the true boxes, and read end to end."""
-    out: dict[str, dict] = defaultdict(lambda: {"n": 0, "id_correct": 0, "e2e_n": 0, "e2e_correct": 0,
-                                                "role": "unknown", "bucket": None, "confusions": defaultdict(int)})
+    out: dict[str, dict] = defaultdict(
+        lambda: {
+            "n": 0,
+            "id_correct": 0,
+            "e2e_n": 0,
+            "e2e_correct": 0,
+            "role": "unknown",
+            "bucket": None,
+            "confusions": defaultdict(int),
+        }
+    )
     for r in records:
         for i in r.identifications:
             s = out[i.sign]
@@ -98,7 +119,9 @@ def per_sign(records: list[M.TabletRecord]) -> list[dict]:
                 s["id_correct"] += 1
             elif i.labels:
                 s["confusions"][i.labels[0]] += 1
-        read = {d.truth: d for d in r.detections if d.confidence >= M.OPERATING_CONF and d.truth >= 0}
+        read = {
+            d.truth: d for d in r.detections if d.confidence >= M.OPERATING_CONF and d.truth >= 0
+        }
         for t, sign in enumerate(r.truth_signs):
             if sign is None:
                 continue
@@ -109,8 +132,15 @@ def per_sign(records: list[M.TabletRecord]) -> list[dict]:
     rows = []
     for sign, s in sorted(out.items()):
         confusions = sorted(s.pop("confusions").items(), key=lambda kv: -kv[1])[:3]
-        rows.append({"sign": sign, "glyph": _glyph(sign), "drawing": drawing(sign), **s,
-                     "confused_with": [{"sign": c, "count": n} for c, n in confusions]})
+        rows.append(
+            {
+                "sign": sign,
+                "glyph": _glyph(sign),
+                "drawing": drawing(sign),
+                **s,
+                "confused_with": [{"sign": c, "count": n} for c, n in confusions],
+            }
+        )
     return rows
 
 
@@ -119,13 +149,23 @@ def per_tablet(records: list[M.TabletRecord]) -> list[dict]:
     for r in records:
         c = M.detection_counts([r])
         named_ok = sum(i.labels[:1] == [i.sign] for i in r.identifications)
-        rows.append({"tablet": r.tablet, "truths": c.get("truths", 0), "found": c.get("found", 0),
-                     "named": c.get("named", 0), "read_top1": c.get("read_top1", 0),
-                     "identified": len(r.identifications), "id_correct": named_ok})
+        rows.append(
+            {
+                "tablet": r.tablet,
+                "truths": c.get("truths", 0),
+                "found": c.get("found", 0),
+                "named": c.get("named", 0),
+                "read_top1": c.get("read_top1", 0),
+                "identified": len(r.identifications),
+                "id_correct": named_ok,
+            }
+        )
     return rows
 
 
-def version_document(name: str, result: dict, records: list[M.TabletRecord], run: dict, run_dir: Path) -> dict:
+def version_document(
+    name: str, result: dict, records: list[M.TabletRecord], run: dict, run_dir: Path
+) -> dict:
     m = result["metrics"]
     groups = {"role": {}, "bucket": {}}
     for key, value in m.items():
@@ -134,21 +174,38 @@ def version_document(name: str, result: dict, records: list[M.TabletRecord], run
         elif key.startswith("id_top1_bucket_"):
             groups["bucket"][key.removeprefix("id_top1_bucket_")] = _num(value)
     return {
-        "schema": SCHEMA, "version": name, "description": result.get("description", ""),
-        "kind": result["kind"], "stages": result["stages"],
-        "split": run["split"], "tablets": run["tablets"], "run": run_dir.name, "scored": run["stamp"],
+        "schema": SCHEMA,
+        "version": name,
+        "description": result.get("description", ""),
+        "kind": result["kind"],
+        "stages": result["stages"],
+        "split": run["split"],
+        "tablets": run["tablets"],
+        "run": run_dir.name,
+        "scored": run["stamp"],
         "published": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "reference": run["reference"],
         "metrics": {k: _num(m.get(k)) for k in HEADLINE if k in m},
         "ci95": {k: [_num(v) for v in result["ci95"][k]] for k in HEADLINE if k in result["ci95"]},
-        "vs_reference": {k: {kk: (_num(vv) if kk != "verdict" else vv) for kk, vv in d.items()}
-                         for k, d in result.get("vs_reference", {}).items() if k in HEADLINE},
-        "by_role": groups["role"], "by_bucket": groups["bucket"],
+        "vs_reference": {
+            k: {kk: (_num(vv) if kk != "verdict" else vv) for kk, vv in d.items()}
+            for k, d in result.get("vs_reference", {}).items()
+            if k in HEADLINE
+        },
+        "by_role": groups["role"],
+        "by_bucket": groups["bucket"],
         "bucket_counts": {b: result["counts"].get(f"bucket_{b}", 0) for b in M.BUCKETS},
         "role_counts": role_counts(records),
-        "cost": {"latency_s": _num(result.get("latency_s_median")), "weights_mb": result.get("weights_mb"),
-                 "train_minutes": _num((result.get("train_seconds") or 0) / 60) if result.get("train_seconds") else None},
-        "coverage_curve": [{k: _num(v) for k, v in p.items()} for p in result.get("coverage_curve", [])],
+        "cost": {
+            "latency_s": _num(result.get("latency_s_median")),
+            "weights_mb": result.get("weights_mb"),
+            "train_minutes": _num((result.get("train_seconds") or 0) / 60)
+            if result.get("train_seconds")
+            else None,
+        },
+        "coverage_curve": [
+            {k: _num(v) for k, v in p.items()} for p in result.get("coverage_curve", [])
+        ],
         "sweep": [{k: _num(v) for k, v in p.items()} for p in result.get("sweep", [])],
         "signs": per_sign(records),
         "tablet_results": per_tablet(records),
@@ -161,19 +218,34 @@ def rebuild_index(history: Path = HISTORY) -> Path:
         if path.name == "index.json":
             continue
         d = json.loads(path.read_text(encoding="utf-8"))
-        versions.append({"version": d["version"], "description": d["description"], "kind": d["kind"],
-                         "split": d["split"], "stages": d["stages"], "scored": d["scored"],
-                         "read_top1": d["metrics"].get("read_top1"), "id_top1": d["metrics"].get("id_top1")})
+        versions.append(
+            {
+                "version": d["version"],
+                "description": d["description"],
+                "kind": d["kind"],
+                "split": d["split"],
+                "stages": d["stages"],
+                "scored": d["scored"],
+                "read_top1": d["metrics"].get("read_top1"),
+                "id_top1": d["metrics"].get("id_top1"),
+            }
+        )
     index = history / "index.json"
-    index.write_text(json.dumps({"schema": SCHEMA, "versions": versions}, indent=2) + "\n", encoding="utf-8")
+    index.write_text(
+        json.dumps({"schema": SCHEMA, "versions": versions}, indent=2) + "\n", encoding="utf-8"
+    )
     return index
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("run", type=Path, help="a finished benchmark run folder")
     parser.add_argument("--only", nargs="*", help="model names to publish (default: all scored)")
-    parser.add_argument("--allow-test", action="store_true", help="publish a test-split run (final candidates)")
+    parser.add_argument(
+        "--allow-test", action="store_true", help="publish a test-split run (final candidates)"
+    )
     parser.add_argument("--history", type=Path, default=HISTORY)
     args = parser.parse_args(argv)
 

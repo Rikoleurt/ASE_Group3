@@ -8,28 +8,65 @@ import { clampBox, diff } from '../composables/useBoxSet'
 import { forgetSession } from '../state/session'
 
 const box = (id, x, sign, extra = {}) => ({
-  id, box: { x, y: 0.1, w: 0.1, h: 0.1 }, sign, origin: 'model', model_sign: sign, model_confidence: 80,
-  candidates: [{ sign: 'AB81', label: 'AB81 (ku)', roles: ['syllabogram'], probability: 70 }, { sign: 'AB02', label: 'AB02 (ro)', roles: ['syllabogram'], probability: 20 }],
-  changed: false, ...extra,
+  id,
+  box: { x, y: 0.1, w: 0.1, h: 0.1 },
+  sign,
+  origin: 'model',
+  model_sign: sign,
+  model_confidence: 80,
+  candidates: [
+    { sign: 'AB81', label: 'AB81 (ku)', roles: ['syllabogram'], probability: 70 },
+    { sign: 'AB02', label: 'AB02 (ro)', roles: ['syllabogram'], probability: 20 },
+  ],
+  changed: false,
+  ...extra,
 })
 const reading = (boxes) => ({
-  symbol_interpretation: 'ku-ro', summary: `${boxes.length} signs found.`, lines: [], formulas: [],
-  signs: boxes.map((b) => ({ id: b.id, sign: b.sign, label: b.sign, role: 'syllabogram', box: b.box, confidence: 80, candidates: [] })),
+  symbol_interpretation: 'ku-ro',
+  summary: `${boxes.length} signs found.`,
+  lines: [],
+  formulas: [],
+  signs: boxes.map((b) => ({
+    id: b.id,
+    sign: b.sign,
+    label: b.sign,
+    role: 'syllabogram',
+    box: b.box,
+    confidence: 80,
+    candidates: [],
+  })),
 })
 const copyWith = (boxes, version = 0) => ({
-  id: 5, owner: 'dev', permission: 'owner', everyone: 'none', source: { kind: 'analysis', analysis_id: 12, tablet: null, filename: 'tablet.png' }, start: 'model',
-  version, width: 1000, height: 800, image_url: '/box-sets/5/image', created_at: '2026-11-18T09:00:00Z',
-  updated_at: '2026-11-18T09:00:00Z', boxes, reading: reading(boxes),
+  id: 5,
+  owner: 'dev',
+  permission: 'owner',
+  everyone: 'none',
+  source: { kind: 'analysis', analysis_id: 12, tablet: null, filename: 'tablet.png' },
+  start: 'model',
+  version,
+  width: 1000,
+  height: 800,
+  image_url: '/box-sets/5/image',
+  created_at: '2026-11-18T09:00:00Z',
+  updated_at: '2026-11-18T09:00:00Z',
+  boxes,
+  reading: reading(boxes),
 })
 const COPY = copyWith([box(1, 0.1, 'AB81'), box(2, 0.3, 'AB02')])
 const SESSION = { user: { id: 1, username: 'dev', email: 'dev@ase3.com' }, csrf_token: 'csrf' }
-const CATALOGUE = [{ sign: 'AB81', name: 'AB81 (ku)', glyph: '\u{10642}' }, { sign: 'AB02', name: 'AB02 (ro)', glyph: null }, { sign: 'A707', name: 'J', glyph: null }]
+const CATALOGUE = [
+  { sign: 'AB81', name: 'AB81 (ku)', glyph: '\u{10642}' },
+  { sign: 'AB02', name: 'AB02 (ro)', glyph: null },
+  { sign: 'A707', name: 'J', glyph: null },
+]
 
 let wrapper
 
 // jsdom has no PointerEvent; a MouseEvent with the pointer type's name carries the coordinates.
 async function pointer(target, type, x, y) {
-  target.element.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true, cancelable: true }))
+  target.element.dispatchEvent(
+    new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true, cancelable: true }),
+  )
   await nextTick()
 }
 
@@ -65,7 +102,12 @@ describe('saving the difference', () => {
   })
 
   it('keeps boxes inside the image and not too small', () => {
-    expect(clampBox({ x: 0.95, y: -0.1, w: 0.1, h: 0.0001 })).toEqual({ x: 0.9, y: 0, w: 0.1, h: 0.002 })
+    expect(clampBox({ x: 0.95, y: -0.1, w: 0.1, h: 0.0001 })).toEqual({
+      x: 0.9,
+      y: 0,
+      w: 0.1,
+      h: 0.002,
+    })
   })
 })
 
@@ -151,16 +193,25 @@ describe('Box editor', () => {
 })
 
 describe('Correct the boxes page', () => {
-  const json = (body, status = 200) => Promise.resolve({ ok: status < 400, status, json: async () => body })
+  const json = (body, status = 200) =>
+    Promise.resolve({ ok: status < 400, status, json: async () => body })
 
   function stubServer(routes) {
     const fetch = vi.fn((url, options = {}) => {
       const key = `${options.method ?? 'GET'} ${url}`
       if (url === '/api/users/me') return json(SESSION)
       // The history and comment panels (#86) start empty unless a test says otherwise.
-    if (!routes[`${options.method ?? 'GET'} ${url}`] && /\/api\/box-sets\/\d+\/comments$/.test(url)) return json([])
-    if (!routes[`${options.method ?? 'GET'} ${url}`] && /\/api\/box-sets\/\d+\/changes\?/.test(url)) return json({ items: [], next_before: null })
-    if (url === '/api/corrections/catalogue') return json(CATALOGUE)
+      if (
+        !routes[`${options.method ?? 'GET'} ${url}`] &&
+        /\/api\/box-sets\/\d+\/comments$/.test(url)
+      )
+        return json([])
+      if (
+        !routes[`${options.method ?? 'GET'} ${url}`] &&
+        /\/api\/box-sets\/\d+\/changes\?/.test(url)
+      )
+        return json({ items: [], next_before: null })
+      if (url === '/api/corrections/catalogue') return json(CATALOGUE)
       return routes[key] ? routes[key](options) : json({ detail: `unexpected ${key}` }, 500)
     })
     vi.stubGlobal('fetch', fetch)
@@ -168,23 +219,32 @@ describe('Correct the boxes page', () => {
   }
 
   async function render() {
-    const router = createRouter({ history: createMemoryHistory(), routes: [
-      { path: '/box-sets/:id', component: BoxSetView },
-      { path: '/profile/history/:id', component: { template: '<p>History</p>' } },
-      { path: '/login', component: { template: '<p>Login</p>' } },
-    ] })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/box-sets/:id', component: BoxSetView },
+        { path: '/profile/history/:id', component: { template: '<p>History</p>' } },
+        { path: '/login', component: { template: '<p>Login</p>' } },
+      ],
+    })
     await router.push('/box-sets/5')
     await router.isReady()
-    wrapper = mount({ template: '<RouterView />' }, { global: { plugins: [router] }, attachTo: document.body })
+    wrapper = mount(
+      { template: '<RouterView />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
     await flushPromises()
     return router
   }
 
   const rows = () => wrapper.findAll('[data-testid="box-row"]')
 
-  it('renames a box from the model\'s guesses and saves the change', async () => {
+  it("renames a box from the model's guesses and saves the change", async () => {
     const renamed = copyWith([box(1, 0.1, 'AB02', { changed: true }), box(2, 0.3, 'AB02')], 1)
-    const fetch = stubServer({ 'GET /api/box-sets/5': () => json(COPY), 'PATCH /api/box-sets/5': () => json(renamed) })
+    const fetch = stubServer({
+      'GET /api/box-sets/5': () => json(COPY),
+      'PATCH /api/box-sets/5': () => json(renamed),
+    })
     await render()
     expect(wrapper.get('img').attributes('src')).toBe('/api/box-sets/5/image')
     expect(wrapper.get('[data-testid="save-state"]').text()).toBe('All changes saved')
@@ -194,8 +254,13 @@ describe('Correct the boxes page', () => {
     expect(wrapper.get('[data-testid="save-state"]').text()).toBe('1 unsaved change')
     await wrapper.get('[data-testid="save"]').trigger('click')
     await flushPromises()
-    const [, options] = fetch.mock.calls.find(([url, o]) => url === '/api/box-sets/5' && o?.method === 'PATCH')
-    expect(JSON.parse(options.body)).toEqual({ version: 0, changes: [{ op: 'update', box_id: 1, sign: 'AB02' }] })
+    const [, options] = fetch.mock.calls.find(
+      ([url, o]) => url === '/api/box-sets/5' && o?.method === 'PATCH',
+    )
+    expect(JSON.parse(options.body)).toEqual({
+      version: 0,
+      changes: [{ op: 'update', box_id: 1, sign: 'AB02' }],
+    })
     expect(options.headers['X-CSRF-Token']).toBe('csrf')
     expect(wrapper.get('[data-testid="save-state"]').text()).toBe('All changes saved')
     expect(wrapper.text()).toContain('Saved 1 change.')
@@ -238,7 +303,15 @@ describe('Correct the boxes page', () => {
     const newer = copyWith([box(1, 0.1, 'AB81')], 3)
     stubServer({
       'GET /api/box-sets/5': () => json(COPY),
-      'PATCH /api/box-sets/5': () => json({ detail: 'Someone else changed this copy since you opened it. Reload to see their changes.', current: newer }, 409),
+      'PATCH /api/box-sets/5': () =>
+        json(
+          {
+            detail:
+              'Someone else changed this copy since you opened it. Reload to see their changes.',
+            current: newer,
+          },
+          409,
+        ),
     })
     await render()
     await rows()[0].trigger('click')

@@ -105,9 +105,9 @@ describe('Marking boxes in the editor', () => {
       const key = `${options.method ?? 'GET'} ${url}`
       if (url === '/api/users/me') return json(SESSION)
       if (url === '/api/corrections/catalogue') return json(CATALOGUE)
-      if (/\/comments$/.test(url)) return json([])
+      if (url.endsWith('/comments')) return json([])
       if (/\/changes\?/.test(url)) return json({ items: [], next_before: null })
-      if (/\/releases$/.test(url)) return json([])
+      if (url.endsWith('/releases')) return json([])
       if (key === 'GET /api/box-sets/5') return json(COPY)
       if (key === 'PATCH /api/box-sets/5') return json(saved)
       return json({ detail: `unexpected ${key}` }, 500)

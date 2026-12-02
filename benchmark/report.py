@@ -25,11 +25,21 @@ from pathlib import Path
 SERIES = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948")
 SURFACE, INK, MUTED, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
 
-TABLE_E2E = [("read_top1", "Read correctly (top-1)"), ("read_top3", "In top 3"),
-             ("precision", "Detection precision"), ("recall", "Detection recall"), ("ap50", "AP50")]
-TABLE_ID = [("id_top1", "Top-1"), ("id_top5", "Top-5"), ("id_macro_top1", "Per-sign (macro) top-1"),
-            ("id_top1_bucket_1", "Signs with 1 train example"), ("id_top1_bucket_5+", "Signs with 5+"),
-            ("id_ece", "Calibration error (lower is better)")]
+TABLE_E2E = [
+    ("read_top1", "Read correctly (top-1)"),
+    ("read_top3", "In top 3"),
+    ("precision", "Detection precision"),
+    ("recall", "Detection recall"),
+    ("ap50", "AP50"),
+]
+TABLE_ID = [
+    ("id_top1", "Top-1"),
+    ("id_top5", "Top-5"),
+    ("id_macro_top1", "Per-sign (macro) top-1"),
+    ("id_top1_bucket_1", "Signs with 1 train example"),
+    ("id_top1_bucket_5+", "Signs with 5+"),
+    ("id_ece", "Calibration error (lower is better)"),
+]
 BUCKET_LABELS = {"unseen": "unseen in training", "1": "1 example", "2-4": "2-4", "5+": "5 or more"}
 
 
@@ -65,35 +75,53 @@ def table(results: dict, rows: list[tuple[str, str]], sort_key: str, stage: str)
 
 def write_markdown(results: dict, out: Path) -> Path:
     ms = results["models"]
-    lines = [f"# Reader benchmark — {results['split']} split, {results['tablets']} tablets",
-             "",
-             (f"Run `{results['stamp']}`; reference model `{results['reference']}`. Values are rates with 95% "
-             f"bootstrap intervals over whole tablets ({results['resamples']} resamples). "
-             "Square brackets: difference from the reference on the same resampled tablets (points), and whether "
-             "its interval excludes zero (`better` / `worse`) or not (`tie`)."),
-             "",
-             f"## End to end (what the app shows, detection threshold {results['operating_conf']})", ""]
+    lines = [
+        f"# Reader benchmark — {results['split']} split, {results['tablets']} tablets",
+        "",
+        (
+            f"Run `{results['stamp']}`; reference model `{results['reference']}`. Values are rates with 95% "
+            f"bootstrap intervals over whole tablets ({results['resamples']} resamples). "
+            "Square brackets: difference from the reference on the same resampled tablets (points), and whether "
+            "its interval excludes zero (`better` / `worse`) or not (`tie`)."
+        ),
+        "",
+        f"## End to end (what the app shows, detection threshold {results['operating_conf']})",
+        "",
+    ]
     lines += table(results, TABLE_E2E, "read_top1", "detection")
     lines += ["", "## Naming signs on the true boxes (identification only)", ""]
     lines += table(results, TABLE_ID, "id_top1", "identification")
-    lines += ["", "## Cost", "", "| Model | Median s / tablet (CPU, 2 threads) | Weights MB | Training time |",
-              "|---|---|---|---|"]
+    lines += [
+        "",
+        "## Cost",
+        "",
+        "| Model | Median s / tablet (CPU, 2 threads) | Weights MB | Training time |",
+        "|---|---|---|---|",
+    ]
     for n, r in ms.items():
         if "metrics" not in r:
             continue
         t = r.get("train_seconds")
         lat = r.get("latency_s_median")
-        lines.append(f"| {n} | {lat:.2f} | {r['weights_mb']} | {f'{t / 60:.0f} min' if t else '—'} |"
-                     if lat is not None else f"| {n} | — | {r['weights_mb']} | — |")
+        lines.append(
+            f"| {n} | {lat:.2f} | {r['weights_mb']} | {f'{t / 60:.0f} min' if t else '—'} |"
+            if lat is not None
+            else f"| {n} | — | {r['weights_mb']} | — |"
+        )
     skipped = [f"`{n}` ({r['skipped']})" for n, r in ms.items() if "skipped" in r]
     if skipped:
         lines += ["", "Skipped: " + ", ".join(skipped)]
     first = next((r for r in ms.values() if "counts" in r), None)
     if first:
         c = first["counts"]
-        lines += ["", (f"Signs on the true boxes: {c['identified_truths']} "
-                  f"(unseen in training {c['bucket_unseen']}, one example {c['bucket_1']}, "
-                  f"2–4 {c['bucket_2-4']}, 5+ {c['bucket_5+']}).")]
+        lines += [
+            "",
+            (
+                f"Signs on the true boxes: {c['identified_truths']} "
+                f"(unseen in training {c['bucket_unseen']}, one example {c['bucket_1']}, "
+                f"2–4 {c['bucket_2-4']}, 5+ {c['bucket_5+']})."
+            ),
+        ]
     path = out / "report.md"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
@@ -115,6 +143,7 @@ def _style(ax, title: str, xlabel: str = "", ylabel: str = "") -> None:
 
 def charts(results: dict, out: Path) -> list[Path]:
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
@@ -123,18 +152,40 @@ def charts(results: dict, out: Path) -> list[Path]:
     written = []
 
     # 1. Top-1 with intervals: two separate panels, one measure each.
-    panels = [("read_top1", "detection", "Signs read correctly, end to end"),
-              ("id_top1", "identification", "Signs named correctly on the true boxes")]
+    panels = [
+        ("read_top1", "detection", "Signs read correctly, end to end"),
+        ("id_top1", "identification", "Signs named correctly on the true boxes"),
+    ]
     fig, axes = plt.subplots(1, 2, figsize=(11, 0.55 * max(3, len(ms)) + 1.6), facecolor=SURFACE)
     for ax, (key, stage, title) in zip(axes, panels):
-        rows = sorted(((n, r) for n, r in ms.items() if r["stages"][stage]), key=lambda nr: nr[1]["metrics"][key])
+        rows = sorted(
+            ((n, r) for n, r in ms.items() if r["stages"][stage]),
+            key=lambda nr: nr[1]["metrics"][key],
+        )
         for y, (n, r) in enumerate(rows):
             v = r["metrics"][key]
             lo, hi = r["ci95"][key]
-            ax.plot([lo * 100, hi * 100], [y, y], color=colour[n], linewidth=2, solid_capstyle="round")
-            ax.plot(v * 100, y, "o", color=colour[n], markersize=8, markeredgecolor=SURFACE, markeredgewidth=2)
-            ax.annotate(f"{100 * v:.1f}%", (hi * 100, y), xytext=(6, 0), textcoords="offset points",
-                        va="center", fontsize=9, color=INK)
+            ax.plot(
+                [lo * 100, hi * 100], [y, y], color=colour[n], linewidth=2, solid_capstyle="round"
+            )
+            ax.plot(
+                v * 100,
+                y,
+                "o",
+                color=colour[n],
+                markersize=8,
+                markeredgecolor=SURFACE,
+                markeredgewidth=2,
+            )
+            ax.annotate(
+                f"{100 * v:.1f}%",
+                (hi * 100, y),
+                xytext=(6, 0),
+                textcoords="offset points",
+                va="center",
+                fontsize=9,
+                color=INK,
+            )
         ax.set_yticks(range(len(rows)), [n for n, _ in rows])
         ax.set_xlim(0, 105)
         _style(ax, title, "% of labelled signs (dot) with 95% interval (line)")
@@ -151,12 +202,23 @@ def charts(results: dict, out: Path) -> list[Path]:
             xs = [p["coverage"] * 100 for p in r["coverage_curve"]]
             ys = [p["id_top1"] * 100 for p in r["coverage_curve"]]
             ax.plot(xs, ys, color=colour[n], linewidth=2)
-            ax.annotate(n, (xs[-1], ys[-1]), xytext=(6, 0), textcoords="offset points", va="center",
-                        fontsize=9, color=INK)
+            ax.annotate(
+                n,
+                (xs[-1], ys[-1]),
+                xytext=(6, 0),
+                textcoords="offset points",
+                va="center",
+                fontsize=9,
+                color=INK,
+            )
         ax.set_xlim(0, 118)
         ax.set_ylim(0, 102)
-        _style(ax, "Accuracy if the reader answers only for its most confident signs",
-               "% of signs answered (most confident first)", "% of those named correctly")
+        _style(
+            ax,
+            "Accuracy if the reader answers only for its most confident signs",
+            "% of signs answered (most confident first)",
+            "% of those named correctly",
+        )
         fig.tight_layout()
         written.append(out / "coverage.png")
         fig.savefig(written[-1], dpi=200, facecolor=SURFACE)
@@ -171,11 +233,18 @@ def charts(results: dict, out: Path) -> list[Path]:
             ys = [100 * (r["metrics"].get(f"id_top1_bucket_{b}") or 0) for b in buckets]
             ax.bar(xs, ys, width=width, color=colour[n], edgecolor=SURFACE, linewidth=2, label=n)
         counts = next(iter(ids.values()))["counts"]
-        ax.set_xticks(range(len(buckets)),
-                      [f"{BUCKET_LABELS[b]}\n({counts[f'bucket_{b}']} signs)" for b in buckets])
+        ax.set_xticks(
+            range(len(buckets)),
+            [f"{BUCKET_LABELS[b]}\n({counts[f'bucket_{b}']} signs)" for b in buckets],
+        )
         ax.set_ylim(0, 100)
         ax.legend(frameon=False, fontsize=9, labelcolor=INK)
-        _style(ax, "Named correctly, by how many training examples the sign had", "", "% named correctly (top-1)")
+        _style(
+            ax,
+            "Named correctly, by how many training examples the sign had",
+            "",
+            "% named correctly (top-1)",
+        )
         fig.tight_layout()
         written.append(out / "frequency.png")
         fig.savefig(written[-1], dpi=200, facecolor=SURFACE)
@@ -185,13 +254,22 @@ def charts(results: dict, out: Path) -> list[Path]:
     dets = {n: r for n, r in ms.items() if r["sweep"]}
     if dets:
         fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), facecolor=SURFACE, sharey=True)
-        for ax, key, title in zip(axes, ("precision", "recall"), ("Detection precision", "Detection recall")):
+        for ax, key, title in zip(
+            axes, ("precision", "recall"), ("Detection precision", "Detection recall")
+        ):
             for n, r in dets.items():
                 xs = [p["conf"] for p in r["sweep"]]
                 ys = [100 * p[key] if p[key] == p[key] else float("nan") for p in r["sweep"]]
                 ax.plot(xs, ys, color=colour[n], linewidth=2, marker="o", markersize=4)
-                ax.annotate(n, (xs[-1], ys[-1]), xytext=(6, 0), textcoords="offset points", va="center",
-                            fontsize=9, color=INK)
+                ax.annotate(
+                    n,
+                    (xs[-1], ys[-1]),
+                    xytext=(6, 0),
+                    textcoords="offset points",
+                    va="center",
+                    fontsize=9,
+                    color=INK,
+                )
             ax.axvline(results["operating_conf"], color=MUTED, linewidth=1, linestyle=":")
             ax.set_ylim(0, 102)
             ax.set_xlim(0, 1.05)

@@ -1,4 +1,5 @@
 """Real database round trip for comments on corrected copies (#86)."""
+
 import os
 from uuid import uuid4
 
@@ -10,7 +11,10 @@ from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.main import app
 from backend.tests.test_history import png, result
 
-pytestmark = [pytest.mark.mysql, pytest.mark.skipif(os.getenv("RUN_MYSQL_TESTS") != "1", reason="Set RUN_MYSQL_TESTS=1")]
+pytestmark = [
+    pytest.mark.mysql,
+    pytest.mark.skipif(os.getenv("RUN_MYSQL_TESTS") != "1", reason="Set RUN_MYSQL_TESTS=1"),
+]
 
 
 def test_comments_are_posted_listed_moderated_and_deleted_with_the_copy(monkeypatch):
@@ -24,10 +28,18 @@ def test_comments_are_posted_listed_moderated_and_deleted_with_the_copy(monkeypa
     try:
         for index, client in enumerate(clients):
             client.__enter__()
-            payload = {"username": f"note{name}{index}", "email": f"note-{name}-{index}@ase3.com", "password": "secret"}
+            payload = {
+                "username": f"note{name}{index}",
+                "email": f"note-{name}-{index}@ase3.com",
+                "password": "secret",
+            }
             users.append(client.post("/users/register", json=payload).json()["id"])
-            client.headers["X-CSRF-Token"] = client.post("/users/login", json=payload).json()["csrf_token"]
-        analysis_id = owner.post("/analysis", files={"file": ("tablet.png", png(), "image/png")}).json()["analysis_id"]
+            client.headers["X-CSRF-Token"] = client.post("/users/login", json=payload).json()[
+                "csrf_token"
+            ]
+        analysis_id = owner.post(
+            "/analysis", files={"file": ("tablet.png", png(), "image/png")}
+        ).json()["analysis_id"]
         copy = owner.post("/box-sets", json={"analysis_id": analysis_id}).json()
         path = f"/box-sets/{copy['id']}"
         (box,) = copy["boxes"]
@@ -37,9 +49,14 @@ def test_comments_are_posted_listed_moderated_and_deleted_with_the_copy(monkeypa
         on_copy = owner.post(f"{path}/comments", json={"body": "Whole tablet is faint."}).json()
         owner.put(f"{path}/shares/{users[1]}", json={"permission": "view"})
         listed = viewer.get(f"{path}/comments").json()
-        assert [(c["box_id"], c["can_delete"]) for c in listed] == [(box["id"], False), (None, False)]
+        assert [(c["box_id"], c["can_delete"]) for c in listed] == [
+            (box["id"], False),
+            (None, False),
+        ]
         assert viewer.post(f"{path}/comments", json={"body": "Me too"}).status_code == 403
-        assert [c["body"] for c in owner.get(f"{path}/comments", params={"box_id": box["id"]}).json()] == ["Is this ku?"]
+        assert [
+            c["body"] for c in owner.get(f"{path}/comments", params={"box_id": box["id"]}).json()
+        ] == ["Is this ku?"]
 
         assert owner.delete(f"{path}/comments/{on_copy['id']}").status_code == 204
         assert len(owner.get(f"{path}/comments").json()) == 1

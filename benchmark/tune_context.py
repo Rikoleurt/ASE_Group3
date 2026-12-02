@@ -48,16 +48,22 @@ def base_probs(cache: Path, which: str, seen: Counter):
         return names, c["plain"]
     probs = c["tta"]
     if which == "tta-knn":
-        bank = reader.NeighbourBank(None, c["bank_signs"], c["bank_vectors"], weight=0.35, temperature=0.02)
+        bank = reader.NeighbourBank(
+            None, c["bank_signs"], c["bank_vectors"], weight=0.35, temperature=0.02
+        )
         probs = reader.prior_correction(names, bank.blend(names, probs, c["queries"]), seen, 0.25)
     return names, probs
 
 
 def main(argv=None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--base", choices=["tta-knn", "tta", "plain"], default="tta-knn")
     parser.add_argument("--dataset", type=Path, default=DATASET_DIR)
-    parser.add_argument("--cache", type=Path, default=ROOT / "runs" / "benchmark" / "tune_cache_yolo.npz")
+    parser.add_argument(
+        "--cache", type=Path, default=ROOT / "runs" / "benchmark" / "tune_cache_yolo.npz"
+    )
     args = parser.parse_args(argv)
 
     annotations = json.loads((args.dataset / "annotations.json").read_text(encoding="utf-8"))
@@ -67,8 +73,10 @@ def main(argv=None) -> None:
     train_docs = {d for d, s in splits.items() if s == "train"}
     lines = context.train_lines(docs, train_docs)
     model = context.PairModel.fit(lines)
-    print(f"pair model: {len(train_docs)} training documents, {len(lines)} lines, "
-          f"{sum(map(len, lines))} signs, {len(model.vocabulary)} sign IDs")
+    print(
+        f"pair model: {len(train_docs)} training documents, {len(lines)} lines, "
+        f"{sum(map(len, lines))} signs, {len(model.vocabulary)} sign IDs"
+    )
 
     names, probs = base_probs(args.cache, args.base, seen)
     # Val signs in the cache's order (tune_hybrid: annotations order, identified signs).
@@ -85,8 +93,16 @@ def main(argv=None) -> None:
                     position += 1
                     line_of[position] = li
         for s in identified(tablet):
-            rows.append({"tablet": tablet["tablet"], "position": s["position"], "line": line_of.get(s["position"], -1),
-                         "sign": sign_id(s), "role": s.get("role") or "unknown", "row": k})
+            rows.append(
+                {
+                    "tablet": tablet["tablet"],
+                    "position": s["position"],
+                    "line": line_of.get(s["position"], -1),
+                    "sign": sign_id(s),
+                    "role": s.get("role") or "unknown",
+                    "row": k,
+                }
+            )
             k += 1
     if k != len(probs):
         raise SystemExit(f"cache has {len(probs)} rows but val has {k} signs: rebuild the cache")
@@ -104,39 +120,76 @@ def main(argv=None) -> None:
         return out
 
     def score(ranked, which_half=None) -> dict:
-        idents = [M.Identification(r["sign"], [s for s, _ in c], [p for _, p in c], r["role"],
-                                   M.bucket_of(seen[r["sign"]]))
-                  for r, c in zip(rows, ranked) if which_half is None or half(r["tablet"]) == which_half]
+        idents = [
+            M.Identification(
+                r["sign"],
+                [s for s, _ in c],
+                [p for _, p in c],
+                r["role"],
+                M.bucket_of(seen[r["sign"]]),
+            )
+            for r, c in zip(rows, ranked)
+            if which_half is None or half(r["tablet"]) == which_half
+        ]
         return M.identification([M.TabletRecord("val", [], [], identifications=idents)])
 
     grid = []
     for topk in TOPK:
         for w in WEIGHTS:
             ranked = rerank(topk, w)
-            grid.append({"topk": topk, "weight": w, "all": score(ranked), "half0": score(ranked, 0),
-                         "half1": score(ranked, 1)})
+            grid.append(
+                {
+                    "topk": topk,
+                    "weight": w,
+                    "all": score(ranked),
+                    "half0": score(ranked, 0),
+                    "half1": score(ranked, 1),
+                }
+            )
     base = next(g for g in grid if g["weight"] == 0 and g["topk"] == 20)
 
     def pick(h):
         return max(grid, key=lambda g: (g[f"half{h}"]["id_top1"], -g["weight"]))
+
     cross = {}
     for tune, test in ((0, 1), (1, 0)):
         g = pick(tune)
-        cross[f"tuned_on_half{tune}"] = {"topk": g["topk"], "weight": g["weight"],
-                                         "test_half": test, "id_top1": g[f"half{test}"]["id_top1"],
-                                         "baseline_id_top1": base[f"half{test}"]["id_top1"],
-                                         "id_top3": g[f"half{test}"]["id_top3"],
-                                         "baseline_id_top3": base[f"half{test}"]["id_top3"]}
+        cross[f"tuned_on_half{tune}"] = {
+            "topk": g["topk"],
+            "weight": g["weight"],
+            "test_half": test,
+            "id_top1": g[f"half{test}"]["id_top1"],
+            "baseline_id_top1": base[f"half{test}"]["id_top1"],
+            "id_top3": g[f"half{test}"]["id_top3"],
+            "baseline_id_top3": base[f"half{test}"]["id_top3"],
+        }
     out = ROOT / "runs" / "benchmark" / "tune_context.json"
-    out.write_text(json.dumps({"base": args.base, "lm_documents": len(train_docs), "cross": cross,
-                               "grid": grid}, indent=1) + "\n", encoding="utf-8")
-    keys = ("id_top1", "id_top3", "id_top1_role_syllabogram", "id_top1_role_logogram", "id_top1_role_fraction")
+    out.write_text(
+        json.dumps(
+            {"base": args.base, "lm_documents": len(train_docs), "cross": cross, "grid": grid},
+            indent=1,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    keys = (
+        "id_top1",
+        "id_top3",
+        "id_top1_role_syllabogram",
+        "id_top1_role_logogram",
+        "id_top1_role_fraction",
+    )
     print("baseline: " + "  ".join(f"{k} {base['all'].get(k, float('nan')):.3f}" for k in keys))
     for g in sorted(grid, key=lambda g: -g["all"]["id_top1"])[:6]:
-        print(f"top{g['topk']:<2} w {g['weight']:.2f}: " + "  ".join(f"{k} {g['all'].get(k, float('nan')):.3f}" for k in keys))
+        print(
+            f"top{g['topk']:<2} w {g['weight']:.2f}: "
+            + "  ".join(f"{k} {g['all'].get(k, float('nan')):.3f}" for k in keys)
+        )
     for name, c in cross.items():
-        print(f"{name}: k {c['topk']} w {c['weight']} -> half{c['test_half']} top1 {c['id_top1']:.3f} "
-              f"(baseline {c['baseline_id_top1']:.3f}), top3 {c['id_top3']:.3f} (baseline {c['baseline_id_top3']:.3f})")
+        print(
+            f"{name}: k {c['topk']} w {c['weight']} -> half{c['test_half']} top1 {c['id_top1']:.3f} "
+            f"(baseline {c['baseline_id_top1']:.3f}), top3 {c['id_top3']:.3f} (baseline {c['baseline_id_top3']:.3f})"
+        )
     print(f"Written to {out}")
 
 

@@ -41,11 +41,11 @@ from la.signcrops import identified, sign_id
 from benchmark import metrics as M
 from benchmark.run import train_counts
 
-CMP_K = (1, 3)                        # mean of the k best references per sign (1 = max)
-PROPOSE_K = 5                         # zero-shot proposals added per crop
+CMP_K = (1, 3)  # mean of the k best references per sign (1 = max)
+PROPOSE_K = 5  # zero-shot proposals added per crop
 WEIGHTS = (0.0, 0.2, 0.35, 0.5, 0.65, 0.8, 1.0)
 TEMPERATURES = (0.02, 0.05, 0.1)
-ALPHAS = (0.0, 0.25, 0.5, 1.0)       # frequency-prior strength (la.reader.prior_correction)
+ALPHAS = (0.0, 0.25, 0.5, 1.0)  # frequency-prior strength (la.reader.prior_correction)
 
 
 def split_crops(annotations, dataset: Path, split: str):
@@ -66,17 +66,25 @@ def split_crops(annotations, dataset: Path, split: str):
 
 def scores(names, probs, signs, roles, seen) -> dict[str, float]:
     tops = reader.top_labels(names, probs)
-    idents = [M.Identification(s, [x for x, _ in t], [p for _, p in t], r, M.bucket_of(seen[s]))
-              for s, r, t in zip(signs, roles, tops)]
+    idents = [
+        M.Identification(s, [x for x, _ in t], [p for _, p in t], r, M.bucket_of(seen[s]))
+        for s, r, t in zip(signs, roles, tops)
+    ]
     return M.identification([M.TabletRecord("val", [], [], identifications=idents)])
 
 
-def zero_shot_alone(bank, queries, signs, seen, top: int = 5, font_only: bool = True) -> dict[str, float]:
+def zero_shot_alone(
+    bank, queries, signs, seen, top: int = 5, font_only: bool = True
+) -> dict[str, float]:
     """Top-1 / top-`top` of proposing from font renders alone (or the whole bank), per training bucket."""
     proposals = bank.propose(queries, top, font_only=font_only)
     out = {}
     for label, wanted in (("all", None), *((b, b) for b in M.BUCKETS)):
-        rows = [(s, p) for s, p in zip(signs, proposals) if wanted is None or M.bucket_of(seen[s]) == wanted]
+        rows = [
+            (s, p)
+            for s, p in zip(signs, proposals)
+            if wanted is None or M.bucket_of(seen[s]) == wanted
+        ]
         if rows:
             out[f"zs_top1_{label}"] = sum(p[0][0] == s for s, p in rows if p) / len(rows)
             out[f"zs_top{top}_{label}"] = sum(s in [x for x, _ in p] for s, p in rows) / len(rows)
@@ -101,12 +109,26 @@ def tune_comparer(args, annotations, seen, classifier) -> None:
         queries, bank = model.embed(val_crops), model.bank
         names, plain = reader.class_probabilities(classifier, val_crops, "cpu")
         out_dir.mkdir(parents=True, exist_ok=True)
-        np.savez(cache, names=np.array(names), plain=plain, queries=queries, val_signs=np.array(val_signs),
-                 val_roles=np.array(val_roles), bank_signs=bank.signs, bank_vectors=bank.vectors,
-                 bank_font=bank.is_font)
+        np.savez(
+            cache,
+            names=np.array(names),
+            plain=plain,
+            queries=queries,
+            val_signs=np.array(val_signs),
+            val_roles=np.array(val_roles),
+            bank_signs=bank.signs,
+            bank_vectors=bank.vectors,
+            bank_font=bank.is_font,
+        )
 
-    keys = ("id_top1", "id_macro_top1", "id_top1_bucket_unseen", "id_top1_bucket_1", "id_top1_bucket_2-4",
-            "id_top1_bucket_5+")
+    keys = (
+        "id_top1",
+        "id_macro_top1",
+        "id_top1_bucket_unseen",
+        "id_top1_bucket_1",
+        "id_top1_bucket_2-4",
+        "id_top1_bucket_5+",
+    )
     grid = []
     for k in CMP_K:
         for zs in (False, True):
@@ -115,39 +137,73 @@ def tune_comparer(args, annotations, seen, classifier) -> None:
                     if w == 0 and (k != CMP_K[0] or zs):
                         continue
                     n2, p2 = cmp.blend(names, plain, bank, queries, w, t, k, zs, PROPOSE_K)
-                    grid.append({"k": k, "zero_shot": zs, "weight": w, "temperature": t,
-                                 **scores(n2, p2, val_signs, val_roles, seen)})
+                    grid.append(
+                        {
+                            "k": k,
+                            "zero_shot": zs,
+                            "weight": w,
+                            "temperature": t,
+                            **scores(n2, p2, val_signs, val_roles, seen),
+                        }
+                    )
     grid.sort(key=lambda g: (-g["id_top1"], -g["id_macro_top1"]))
-    alone = {"font_only": zero_shot_alone(bank, queries, val_signs, seen, font_only=True),
-             "whole_bank": zero_shot_alone(bank, queries, val_signs, seen, font_only=False)}
+    alone = {
+        "font_only": zero_shot_alone(bank, queries, val_signs, seen, font_only=True),
+        "whole_bank": zero_shot_alone(bank, queries, val_signs, seen, font_only=False),
+    }
     out = out_dir / f"tune_comparer_{name}.json"
-    out.write_text(json.dumps({"comparer": str(args.comparer), "classifier": str(args.classifier),
-                               "seconds": round(time.time() - started, 1), "zero_shot_alone": alone,
-                               "grid": grid}, indent=2) + "\n", encoding="utf-8")
+    out.write_text(
+        json.dumps(
+            {
+                "comparer": str(args.comparer),
+                "classifier": str(args.classifier),
+                "seconds": round(time.time() - started, 1),
+                "zero_shot_alone": alone,
+                "grid": grid,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     base = next(g for g in grid if g["weight"] == 0)
     print("baseline (classifier only): " + "  ".join(f"{k} {base[k]:.3f}" for k in keys))
     for g in grid[:8]:
-        print(f"k {g['k']} zs {int(g['zero_shot'])} w {g['weight']:.2f} T {g['temperature']:.2f}: "
-              + "  ".join(f"{k} {g[k]:.3f}" for k in keys))
+        print(
+            f"k {g['k']} zs {int(g['zero_shot'])} w {g['weight']:.2f} T {g['temperature']:.2f}: "
+            + "  ".join(f"{k} {g[k]:.3f}" for k in keys)
+        )
     best_zs = max((g for g in grid if g["zero_shot"]), key=lambda g: g["id_top1_bucket_unseen"])
-    print(f"best unseen with zero-shot: k {best_zs['k']} w {best_zs['weight']:.2f} T {best_zs['temperature']:.2f}: "
-          + "  ".join(f"{k} {best_zs[k]:.3f}" for k in keys))
+    print(
+        f"best unseen with zero-shot: k {best_zs['k']} w {best_zs['weight']:.2f} T {best_zs['temperature']:.2f}: "
+        + "  ".join(f"{k} {best_zs[k]:.3f}" for k in keys)
+    )
     for label, row in alone.items():
-        print(f"zero-shot alone ({label}): " + "  ".join(f"{k} {v:.3f}" for k, v in row.items() if "n_" not in k))
+        print(
+            f"zero-shot alone ({label}): "
+            + "  ".join(f"{k} {v:.3f}" for k, v in row.items() if "n_" not in k)
+        )
     print(f"Written to {out}")
 
 
 def main(argv=None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--backbone", choices=["yolo", "resnet50", "dinov2"], default="yolo")
-    parser.add_argument("--classifier", type=Path, default=ROOT / "models" / "linear_a_classifier.pt")
+    parser.add_argument(
+        "--classifier", type=Path, default=ROOT / "models" / "linear_a_classifier.pt"
+    )
     parser.add_argument("--dataset", type=Path, default=DATASET_DIR)
-    parser.add_argument("--comparer", type=Path, help="tune a trained sign comparer (comparer.pt) instead")
+    parser.add_argument(
+        "--comparer", type=Path, help="tune a trained sign comparer (comparer.pt) instead"
+    )
     parser.add_argument("--threads", type=int, default=2)
     args = parser.parse_args(argv)
 
     import torch
     from ultralytics import YOLO
+
     torch.set_num_threads(args.threads)
 
     started = time.time()
@@ -161,7 +217,10 @@ def main(argv=None) -> None:
 
     train_signs, _, train_crops, _ = split_crops(annotations, args.dataset, "train")
     val_signs, val_roles, val_crops, val_tablets = split_crops(annotations, args.dataset, "val")
-    print(f"{len(train_crops)} train crops, {len(val_crops)} val crops; embedding with {args.backbone}", flush=True)
+    print(
+        f"{len(train_crops)} train crops, {len(val_crops)} val crops; embedding with {args.backbone}",
+        flush=True,
+    )
     # Model outputs are cached, so re-tuning (a new grid, a new correction) costs seconds.
     cache = ROOT / "runs" / "benchmark" / f"tune_cache_{args.backbone}.npz"
     if cache.is_file():
@@ -173,11 +232,23 @@ def main(argv=None) -> None:
         bank = reader.NeighbourBank.build(embed, train_signs, train_crops)
         queries = bank.embed(val_crops)
         names, plain = reader.class_probabilities(classifier, val_crops, "cpu")
-        tta = np.concatenate([reader.boxed_probabilities(classifier, ink, boxes, "cpu", tta=True)[1]
-                              for ink, boxes in val_tablets if boxes])
+        tta = np.concatenate(
+            [
+                reader.boxed_probabilities(classifier, ink, boxes, "cpu", tta=True)[1]
+                for ink, boxes in val_tablets
+                if boxes
+            ]
+        )
         cache.parent.mkdir(parents=True, exist_ok=True)
-        np.savez(cache, names=np.array(names), plain=plain, tta=tta, bank_signs=bank.signs,
-                 bank_vectors=bank.vectors, queries=queries)
+        np.savez(
+            cache,
+            names=np.array(names),
+            plain=plain,
+            tta=tta,
+            bank_signs=bank.signs,
+            bank_vectors=bank.vectors,
+            queries=queries,
+        )
 
     grid = []
     for use_tta, probs in (("off", plain), ("on", tta)):
@@ -187,20 +258,45 @@ def main(argv=None) -> None:
                 blended = bank.blend(names, probs, queries) if w > 0 else probs
                 for a in ALPHAS:
                     final = reader.prior_correction(names, blended, seen, a)
-                    grid.append({"tta": use_tta, "weight": w, "temperature": t, "prior_alpha": a,
-                                 **scores(names, final, val_signs, val_roles, seen)})
+                    grid.append(
+                        {
+                            "tta": use_tta,
+                            "weight": w,
+                            "temperature": t,
+                            "prior_alpha": a,
+                            **scores(names, final, val_signs, val_roles, seen),
+                        }
+                    )
     grid.sort(key=lambda g: (-g["id_top1"], -g["id_macro_top1"]))
     out = ROOT / "runs" / "benchmark" / f"tune_{args.backbone}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"backbone": args.backbone, "classifier": str(args.classifier),
-                               "seconds": round(time.time() - started, 1), "grid": grid}, indent=2) + "\n",
-                   encoding="utf-8")
-    keys = ("id_top1", "id_macro_top1", "id_top1_bucket_1", "id_top1_bucket_2-4", "id_top1_bucket_5+")
+    out.write_text(
+        json.dumps(
+            {
+                "backbone": args.backbone,
+                "classifier": str(args.classifier),
+                "seconds": round(time.time() - started, 1),
+                "grid": grid,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    keys = (
+        "id_top1",
+        "id_macro_top1",
+        "id_top1_bucket_1",
+        "id_top1_bucket_2-4",
+        "id_top1_bucket_5+",
+    )
     base = next(g for g in grid if g["tta"] == "off" and g["weight"] == 0 and g["prior_alpha"] == 0)
     print("baseline (classifier only): " + "  ".join(f"{k} {base[k]:.3f}" for k in keys))
     for g in grid[:8]:
-        print(f"tta {g['tta']:<3} w {g['weight']:.2f} T {g['temperature']:.2f} prior {g['prior_alpha']:.2f}: "
-              + "  ".join(f"{k} {g[k]:.3f}" for k in keys))
+        print(
+            f"tta {g['tta']:<3} w {g['weight']:.2f} T {g['temperature']:.2f} prior {g['prior_alpha']:.2f}: "
+            + "  ".join(f"{k} {g[k]:.3f}" for k in keys)
+        )
     print(f"Written to {out}")
 
 

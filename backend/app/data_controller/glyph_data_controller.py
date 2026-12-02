@@ -7,8 +7,14 @@ from backend.app.model.glyph import Annotation, AnnotationAuthor, AnnotationTarg
 class GlyphDataController(DataController):
     """Comments written once and saved against many glyph occurrences."""
 
-    def create_annotation(self, author_id: int, sign_id: str, body: str,
-                          targets: list[tuple[str, int]], author_username: str) -> Annotation:
+    def create_annotation(
+        self,
+        author_id: int,
+        sign_id: str,
+        body: str,
+        targets: list[tuple[str, int]],
+        author_username: str,
+    ) -> Annotation:
         created_at = datetime.now(timezone.utc)
         with self.connection() as connection:
             cursor = connection.cursor()
@@ -24,11 +30,18 @@ class GlyphDataController(DataController):
                 )
             finally:
                 cursor.close()
-        return Annotation(id=annotation_id, sign=sign_id, body=body, created_at=created_at,
-                          author=AnnotationAuthor(id=author_id, username=author_username),
-                          targets=[AnnotationTarget(tablet=t, position=p) for t, p in targets])
+        return Annotation(
+            id=annotation_id,
+            sign=sign_id,
+            body=body,
+            created_at=created_at,
+            author=AnnotationAuthor(id=author_id, username=author_username),
+            targets=[AnnotationTarget(tablet=t, position=p) for t, p in targets],
+        )
 
-    def list_annotations(self, sign_id: str, limit: int, before: int | None = None) -> list[Annotation]:
+    def list_annotations(
+        self, sign_id: str, limit: int, before: int | None = None
+    ) -> list[Annotation]:
         """Newest first. Reads one extra row so the caller can tell whether another page exists."""
         clause, params = "", [sign_id]
         if before is not None:
@@ -41,7 +54,8 @@ class GlyphDataController(DataController):
                 cursor.execute(
                     "SELECT a.id, a.sign_id, a.body, a.created_at, a.author_id, u.username "
                     "FROM glyph_annotation a JOIN `user` u ON u.id = a.author_id "
-                    "WHERE a.sign_id = %s" + clause + " ORDER BY a.id DESC LIMIT %s", tuple(params),
+                    "WHERE a.sign_id = %s" + clause + " ORDER BY a.id DESC LIMIT %s",
+                    tuple(params),
                 )
                 rows = cursor.fetchall()
                 targets: dict[int, list[AnnotationTarget]] = {}
@@ -50,18 +64,26 @@ class GlyphDataController(DataController):
                     cursor.execute(
                         "SELECT annotation_id, tablet_id, position FROM glyph_annotation_target "
                         "WHERE annotation_id IN (" + ", ".join(["%s"] * len(shown)) + ") "
-                        "ORDER BY annotation_id, tablet_id, position", tuple(shown),
+                        "ORDER BY annotation_id, tablet_id, position",
+                        tuple(shown),
                     )
                     for target in cursor.fetchall():
                         targets.setdefault(target["annotation_id"], []).append(
-                            AnnotationTarget(tablet=target["tablet_id"], position=target["position"]))
+                            AnnotationTarget(
+                                tablet=target["tablet_id"], position=target["position"]
+                            )
+                        )
             finally:
                 cursor.close()
         return [
-            Annotation(id=row["id"], sign=row["sign_id"], body=row["body"],
-                       created_at=row["created_at"].replace(tzinfo=timezone.utc),
-                       author=AnnotationAuthor(id=row["author_id"], username=row["username"]),
-                       targets=targets.get(row["id"], []))
+            Annotation(
+                id=row["id"],
+                sign=row["sign_id"],
+                body=row["body"],
+                created_at=row["created_at"].replace(tzinfo=timezone.utc),
+                author=AnnotationAuthor(id=row["author_id"], username=row["username"]),
+                targets=targets.get(row["id"], []),
+            )
             for row in rows
         ]
 
@@ -70,8 +92,10 @@ class GlyphDataController(DataController):
         with self.connection() as connection:
             cursor = connection.cursor()
             try:
-                cursor.execute("DELETE FROM glyph_annotation WHERE id = %s AND author_id = %s",
-                               (annotation_id, author_id))
+                cursor.execute(
+                    "DELETE FROM glyph_annotation WHERE id = %s AND author_id = %s",
+                    (annotation_id, author_id),
+                )
                 return cursor.rowcount > 0
             finally:
                 cursor.close()

@@ -22,19 +22,21 @@ from la import augment, reader
 from la.shapes import CANON, load_mask, normalise
 from la.signcrops import identified, sign_id
 
-DETECT_CONF = 0.01        # low floor so AP and the confidence sweep see every useful box
-NAME_CONF = 0.05          # boxes below the lowest sweep threshold are never scored, so not named
+DETECT_CONF = 0.01  # low floor so AP and the confidence sweep see every useful box
+NAME_CONF = 0.05  # boxes below the lowest sweep threshold are never scored, so not named
 TOP = 5
 ROLE_NAMES = ("sign", "syllabogram", "logogram", "fraction", "transaction")
 
 
 def _yolo(path: str | Path):
     from ultralytics import YOLO
+
     return YOLO(str(path))
 
 
 class Reader:
     """Base reader: subclasses set `detects` / `identifies` and implement the stages."""
+
     detects = False
     identifies = False
 
@@ -77,8 +79,9 @@ class _Detector(Reader):
         return [self.detector_path]
 
     def _raw(self, image: Path, conf: float = DETECT_CONF):
-        result = self.detector.predict(str(image), imgsz=self.imgsz, conf=conf, device=self.device,
-                                       verbose=False, max_det=1000)[0]
+        result = self.detector.predict(
+            str(image), imgsz=self.imgsz, conf=conf, device=self.device, verbose=False, max_det=1000
+        )[0]
         return result, [tuple(b) for b in result.boxes.xyxy.tolist()], result.boxes.conf.tolist()
 
 
@@ -92,6 +95,7 @@ class Generic(_Detector):
 
 class OneStage(_Detector):
     """An identity detector: one class per sign ID, so it names what it finds."""
+
     def detect(self, image):
         result, boxes, confs = self._raw(image)
         out = []
@@ -113,16 +117,27 @@ class TwoStage(_Detector):
     comparer (`la.comparer`): similarity to each candidate's reference drawings and font
     render; `zero_shot: true` also lets it propose signs the classifier never learned.
     """
+
     identifies = True
 
-    def __init__(self, name: str, detector: str, classifier: str, tta: bool = False,
-                 knn: dict | None = None, prior: float = 0.0, comparer: dict | None = None,
-                 dataset: Path | None = None, **kw):
+    def __init__(
+        self,
+        name: str,
+        detector: str,
+        classifier: str,
+        tta: bool = False,
+        knn: dict | None = None,
+        prior: float = 0.0,
+        comparer: dict | None = None,
+        dataset: Path | None = None,
+        **kw,
+    ):
         super().__init__(name, detector, **kw)
         self.classifier_path = Path(classifier)
         from la.classifiers import (
             load_classifier,  # Ultralytics or torchvision (PR #67), by checkpoint contents
         )
+
         self.classifier = load_classifier(classifier)
         self.tta = tta
         self.bank = _train_bank(Path(dataset), self.classifier, **knn) if knn else None
@@ -132,48 +147,71 @@ class TwoStage(_Detector):
         self.real_counts = _real_counts(Path(dataset)) if prior else {}
 
     def weights(self):
-        return [self.detector_path, self.classifier_path] + ([self.comparer_path] if self.comparer_path else [])
+        return [self.detector_path, self.classifier_path] + (
+            [self.comparer_path] if self.comparer_path else []
+        )
 
     def detect(self, image):
         _, boxes, confs = self._raw(image)
         named = [i for i, c in enumerate(confs) if c >= NAME_CONF]
         tops = self.identify(load_mask(image), [boxes[i] for i in named]) if named else []
         labels: dict[int, list[tuple[str, float]]] = dict(zip(named, tops))
-        return [(b, c, [s for s, _ in labels.get(i, [])], [p for _, p in labels.get(i, [])])
-                for i, (b, c) in enumerate(zip(boxes, confs))]
+        return [
+            (b, c, [s for s, _ in labels.get(i, [])], [p for _, p in labels.get(i, [])])
+            for i, (b, c) in enumerate(zip(boxes, confs))
+        ]
 
     def identify(self, ink, boxes):
         if not boxes:
             return []
-        names, probs = reader.boxed_probabilities(self.classifier, ink, boxes, self.device, self.tta, self.bank, self.comparer)
+        names, probs = reader.boxed_probabilities(
+            self.classifier, ink, boxes, self.device, self.tta, self.bank, self.comparer
+        )
         probs = reader.prior_correction(names, probs, self.real_counts, self.prior)
         return reader.top_labels(names, probs, TOP)
 
 
 def _load_comparer(options: dict, device: str):
     from la.comparer import Comparer
+
     options = dict(options)
     return Comparer.load(Path(options.pop("weights")), device=device, **options)
 
 
 def _real_counts(dataset: Path) -> dict[str, int]:
     from collections import Counter
-    return Counter(sign_id(s) for t in _annotations(dataset) if t["split"] == "train" for s in identified(t))
+
+    return Counter(
+        sign_id(s) for t in _annotations(dataset) if t["split"] == "train" for s in identified(t)
+    )
 
 
-def _train_bank(dataset: Path, classifier, backbone: str = "yolo", weight: float = 0.5,
-                temperature: float = 0.05) -> reader.NeighbourBank:
+def _train_bank(
+    dataset: Path,
+    classifier,
+    backbone: str = "yolo",
+    weight: float = 0.5,
+    temperature: float = 0.05,
+) -> reader.NeighbourBank:
     """Nearest-neighbour bank of every real train crop (never val or test)."""
     from la import embeddings
+
     signs, crops = [], []
     for tablet in _annotations(dataset):
         if tablet["split"] != "train":
             continue
         named = identified(tablet)
         signs += [sign_id(s) for s in named]
-        crops += reader.crops_of(load_mask(dataset / tablet["image"]), [tuple(s["xyxy"]) for s in named])
-    return reader.NeighbourBank.build(embeddings.embedder(backbone, classifier), signs, crops,
-                                      weight=weight, temperature=temperature)
+        crops += reader.crops_of(
+            load_mask(dataset / tablet["image"]), [tuple(s["xyxy"]) for s in named]
+        )
+    return reader.NeighbourBank.build(
+        embeddings.embedder(backbone, classifier),
+        signs,
+        crops,
+        weight=weight,
+        temperature=temperature,
+    )
 
 
 class ShapeKNN(Reader):
@@ -184,6 +222,7 @@ class ShapeKNN(Reader):
     its best IoU with any train attestation; the scores are reported as
     "probabilities" so the same metrics apply, though they are not calibrated.
     """
+
     identifies = True
 
     def __init__(self, name: str, dataset: Path, size: int = 64, **kw):
@@ -206,7 +245,12 @@ class ShapeKNN(Reader):
     def _vector(self, ink, box) -> np.ndarray:
         crop = augment.square_crop(ink, tuple(box)) < 128
         mask = normalise(crop, size=CANON)
-        small = mask.reshape(self.size, CANON // self.size, self.size, CANON // self.size).mean(axis=(1, 3)) > 0.25
+        small = (
+            mask.reshape(self.size, CANON // self.size, self.size, CANON // self.size).mean(
+                axis=(1, 3)
+            )
+            > 0.25
+        )
         return small.ravel().astype(np.float32)
 
     def identify(self, ink, boxes):
@@ -218,7 +262,9 @@ class ShapeKNN(Reader):
         overlap = np.where(union > 0, inter / np.maximum(union, 1e-9), 0.0)
         out = []
         for row in overlap:
-            best = sorted(((float(row[m].max()), c) for c, m in self.members.items()), reverse=True)[:TOP]
+            best = sorted(
+                ((float(row[m].max()), c) for c, m in self.members.items()), reverse=True
+            )[:TOP]
             out.append([(c, s) for s, c in best])
         return out
 
@@ -228,9 +274,12 @@ _ANNOTATIONS: dict[Path, list[dict]] = {}
 
 def _annotations(dataset: Path) -> list[dict]:
     import json
+
     dataset = Path(dataset)
     if dataset not in _ANNOTATIONS:
-        _ANNOTATIONS[dataset] = json.loads((dataset / "annotations.json").read_text(encoding="utf-8"))
+        _ANNOTATIONS[dataset] = json.loads(
+            (dataset / "annotations.json").read_text(encoding="utf-8")
+        )
     return _ANNOTATIONS[dataset]
 
 
@@ -250,7 +299,10 @@ def build(entry: dict, root: Path, dataset: Path, device: str = "cpu") -> Reader
         raise ValueError(f"unknown reader kind {kind!r}; known: {sorted(KINDS)}")
     if "comparer" in entry:
         path = Path(entry["comparer"]["weights"])
-        entry["comparer"] = {**entry["comparer"], "weights": str(path if path.is_absolute() else root / path)}
+        entry["comparer"] = {
+            **entry["comparer"],
+            "weights": str(path if path.is_absolute() else root / path),
+        }
     for key in ("detector", "classifier"):
         if key in entry:
             path = Path(entry[key])

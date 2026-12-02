@@ -5,6 +5,7 @@ index); the reader's come from running the sign reader on the tablet's tracing, 
 tablet and model version. Both are returned as DetectedSign lists, like an analysis, so the
 overlay, the reading and corrected copies (#83) treat them the same way.
 """
+
 import time
 from dataclasses import dataclass
 from functools import lru_cache
@@ -54,8 +55,10 @@ def _tablets(_key: int, index: glyph_index.GlyphIndex) -> list[TabletSummary]:
     for (slug, _position), occurrence in index.by_key.items():
         if occurrence.box is not None:
             counts[slug] = counts.get(slug, 0) + 1
-    return sorted((TabletSummary(slug, index.slugs[slug], count) for slug, count in counts.items()),
-                  key=lambda tablet: tablet.tablet)
+    return sorted(
+        (TabletSummary(slug, index.slugs[slug], count) for slug, count in counts.items()),
+        key=lambda tablet: tablet.tablet,
+    )
 
 
 def image_size(path: Path) -> tuple[int, int]:
@@ -66,11 +69,21 @@ def image_size(path: Path) -> tuple[int, int]:
 def scholar_signs(index: glyph_index.GlyphIndex, slug: str) -> list[DetectedSign]:
     """The published boxes of a tablet, in transcription order; a sign's id is its position."""
     catalogue = _catalogue()
-    occurrences = sorted((o for (s, _), o in index.by_key.items() if s == slug and o.box is not None),
-                         key=lambda o: o.position)
-    return [DetectedSign(id=o.position, **describe_sign(o.sign, catalogue), confidence=100.0,
-                         detection_confidence=100.0, box=dict(zip("xywh", o.box)), candidates=[])
-            for o in occurrences]
+    occurrences = sorted(
+        (o for (s, _), o in index.by_key.items() if s == slug and o.box is not None),
+        key=lambda o: o.position,
+    )
+    return [
+        DetectedSign(
+            id=o.position,
+            **describe_sign(o.sign, catalogue),
+            confidence=100.0,
+            detection_confidence=100.0,
+            box=dict(zip("xywh", o.box)),
+            candidates=[],
+        )
+        for o in occurrences
+    ]
 
 
 class ReaderBusy(Exception):
@@ -94,7 +107,9 @@ def model_signs(slug: str, path: Path) -> list[DetectedSign]:
         cached = _MODEL_CACHE.get(key)
     if cached is None:
         if not _MODEL_LOCK.acquire(blocking=False):
-            raise ReaderBusy("The reader is busy with another tablet. Please try again in a moment.")
+            raise ReaderBusy(
+                "The reader is busy with another tablet. Please try again in a moment."
+            )
         try:
             with _CACHE_LOCK:
                 cached = _MODEL_CACHE.get(key)
@@ -112,11 +127,17 @@ def model_signs(slug: str, path: Path) -> list[DetectedSign]:
 def _read_tablet(slug: str, path: Path) -> list[DetectedSign]:
     read = tablet_demo.predictions_for(tablet_demo.read_image(path), tablet=slug)
     if not read["trained"]:
-        raise ReaderMissing("The Linear A sign reader is not installed (python scripts/fetch_models.py).")
+        raise ReaderMissing(
+            "The Linear A sign reader is not installed (python scripts/fetch_models.py)."
+        )
     catalogue = _catalogue()
     # The crops are only for the analysis page's comparison pane; keep the cached copy small.
-    return [sign.model_copy(update={"crop": None}) for sign in
-            (sign_from_prediction(prediction, catalogue) for prediction in read["predictions"])]
+    return [
+        sign.model_copy(update={"crop": None})
+        for sign in (
+            sign_from_prediction(prediction, catalogue) for prediction in read["predictions"]
+        )
+    ]
 
 
 def _catalogue() -> dict:

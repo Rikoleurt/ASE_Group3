@@ -28,7 +28,9 @@ async function api(path, options = {}) {
       404: 'Analysis or comment not found.',
       422: 'Please check your comment (1 to 2000 characters).',
     }
-    throw new Error(messages[response.status] || 'The service is unavailable. Please try again later.')
+    throw new Error(
+      messages[response.status] || 'The service is unavailable. Please try again later.',
+    )
   }
   return response.status === 204 ? null : response.json()
 }
@@ -102,7 +104,11 @@ watch(() => props.analysisId, loadComments, { immediate: true })
       </li>
     </ul>
 
-    <p v-if="error" role="alert" class="mt-4 rounded-lg border border-red-800/30 bg-red-50 p-3 text-sm text-red-900">
+    <p
+      v-if="error"
+      role="alert"
+      class="mt-4 rounded-lg border border-red-800/30 bg-red-50 p-3 text-sm text-red-900"
+    >
       {{ error }}
     </p>
 

@@ -15,6 +15,7 @@ def private_tablet_storage(monkeypatch, tmp_path):
 def fresh_rate_limits():
     """Rate limits (#98) are per process: start every test from zero."""
     from backend.app.rate_limit import COMMENTS, FAILED_LOGINS, UPLOADS
+
     for limit in (COMMENTS, FAILED_LOGINS, UPLOADS):
         limit.reset()
 
@@ -36,6 +37,7 @@ class RecordedNotifications:
 def notifications(monkeypatch):
     """No test writes notifications to a database; each sees the ones its actions made."""
     from backend.app import notifications as module
+
     recorder = RecordedNotifications()
     monkeypatch.setattr(module, "SINK", recorder)
     return recorder

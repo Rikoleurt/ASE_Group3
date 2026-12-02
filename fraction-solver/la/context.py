@@ -40,11 +40,12 @@ def doc_lines(doc: dict) -> list[list[str]]:
 @dataclass
 class PairModel:
     """Interpolated Kneser-Ney sign-pair model (absolute discount `discount`)."""
+
     discount: float = 0.75
     pairs: Counter = field(default_factory=Counter)
-    after: Counter = field(default_factory=Counter)          # C(prev)
-    followers: Counter = field(default_factory=Counter)      # N1+(prev, .)
-    continuation: Counter = field(default_factory=Counter)   # N1+(., cur)
+    after: Counter = field(default_factory=Counter)  # C(prev)
+    followers: Counter = field(default_factory=Counter)  # N1+(prev, .)
+    continuation: Counter = field(default_factory=Counter)  # N1+(., cur)
     total_types: int = 0
     vocabulary: set = field(default_factory=set)
 
@@ -90,8 +91,13 @@ class PairModel:
         return math.log(self.prob(sign, prev)) - math.log(self.p_continuation(sign))
 
 
-def decode_line(candidates: list[list[tuple[str, float]]], model: PairModel, weight: float,
-                floor: float = 1e-4, association: bool = True) -> list[list[tuple[str, float]]]:
+def decode_line(
+    candidates: list[list[tuple[str, float]]],
+    model: PairModel,
+    weight: float,
+    floor: float = 1e-4,
+    association: bool = True,
+) -> list[list[tuple[str, float]]]:
     """Re-rank every sign's candidates using the whole line.
 
     `candidates[i]` is sign i's (sign ID, probability) list, best first. Returns
@@ -107,8 +113,10 @@ def decode_line(candidates: list[list[tuple[str, float]]], model: PairModel, wei
     emit = [np.log(np.maximum([p for _, p in c], floor)) for c in candidates]
     names = [[s for s, _ in c] for c in candidates]
     pair = model.association if association else model.logprob
-    trans = [None] + [np.array([[pair(b, a) for b in names[i]] for a in names[i - 1]]) * weight
-                      for i in range(1, n)]
+    trans = [None] + [
+        np.array([[pair(b, a) for b in names[i]] for a in names[i - 1]]) * weight
+        for i in range(1, n)
+    ]
     start = np.array([pair(s, START) for s in names[0]]) * weight
     forward = [start + emit[0]]
     for i in range(1, n):
@@ -136,10 +144,15 @@ def train_lines(docs: dict[str, dict], allowed: set[str] | None = None) -> list[
     return lines
 
 
-def split_of_documents(docs: dict[str, dict], annotations: list[dict], val_fraction: float = 0.15,
-                       test_fraction: float = 0.15) -> dict[str, str]:
+def split_of_documents(
+    docs: dict[str, dict],
+    annotations: list[dict],
+    val_fraction: float = 0.15,
+    test_fraction: float = 0.15,
+) -> dict[str, str]:
     """Split of every cached document, by group, consistent with the detection dataset."""
     from la.signboxes import split_for, tablet_groups
+
     groups = tablet_groups(docs)
     by_group = defaultdict(set)
     for t in annotations:
@@ -148,5 +161,9 @@ def split_of_documents(docs: dict[str, dict], annotations: list[dict], val_fract
     for doc_id in docs:
         group = groups.get(doc_id, doc_id)
         known = by_group.get(group)
-        out[doc_id] = next(iter(known)) if known and len(known) == 1 else split_for(group, val_fraction, test_fraction)
+        out[doc_id] = (
+            next(iter(known))
+            if known and len(known) == 1
+            else split_for(group, val_fraction, test_fraction)
+        )
     return out

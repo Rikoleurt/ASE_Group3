@@ -9,6 +9,7 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 
 class GlyphBox(BaseModel):
     """Top-left corner and size as fractions of the tablet drawing."""
+
     x: float
     y: float
     w: float

@@ -35,7 +35,11 @@ const tabs = computed(() => {
     seen.add(candidate.sign)
     // The reader's label is often already "AB45 (de)"; only add the sign ID when it is missing.
     const name = candidate.label && candidate.label !== candidate.sign ? candidate.label : ''
-    const label = !name ? candidate.sign : name.startsWith(candidate.sign) ? name : `${candidate.sign} (${name})`
+    const label = !name
+      ? candidate.sign
+      : name.startsWith(candidate.sign)
+        ? name
+        : `${candidate.sign} (${name})`
     list.push({ sign: candidate.sign, label, probability: candidate.probability })
   }
   return list
@@ -58,7 +62,9 @@ const charactersKnown = computed(() => active.value in characters.value)
 const clickedImage = computed(() => {
   const sel = props.selection
   if (sel?.crop?.startsWith?.('data:')) return sel.crop
-  return sel?.reference ? `/api/tablets/${sel.reference.tablet}/signs/${sel.reference.position}.png` : null
+  return sel?.reference
+    ? `/api/tablets/${sel.reference.tablet}/signs/${sel.reference.position}.png`
+    : null
 })
 
 async function loadCharacters(selection) {
@@ -94,11 +100,20 @@ let commentsGeneration = 0
 const root = ref(null)
 
 // The page the reader is on, so logging in brings them back to it.
-const loginTarget = computed(() => ({ path: '/login', query: { redirect: `${window.location.pathname}${window.location.search}` } }))
+const loginTarget = computed(() => ({
+  path: '/login',
+  query: { redirect: `${window.location.pathname}${window.location.search}` },
+}))
 const key = (item) => `${item.tablet}#${item.position}`
 const trimmed = computed(() => body.value.trim())
 const tickedItems = computed(() => items.value.filter((item) => ticked.value.has(key(item))))
-const canSubmit = computed(() => tickedItems.value.length > 0 && trimmed.value.length > 0 && trimmed.value.length <= MAX_COMMENT && !posting.value)
+const canSubmit = computed(
+  () =>
+    tickedItems.value.length > 0 &&
+    trimmed.value.length > 0 &&
+    trimmed.value.length <= MAX_COMMENT &&
+    !posting.value,
+)
 
 function dataUrlToBlob(url) {
   const unusable = new Error('The selected glyph image cannot be used for the comparison.')
@@ -140,7 +155,10 @@ async function loadOccurrences(offset = 0) {
       form.append('limit', String(PAGE))
       form.append('offset', String(offset))
       try {
-        response = await sessionFetch(`/api/glyphs/${sign}/occurrences/search`, { method: 'POST', body: form })
+        response = await sessionFetch(`/api/glyphs/${sign}/occurrences/search`, {
+          method: 'POST',
+          body: form,
+        })
       } catch (failure) {
         if (failure.status !== 401) throw failure // an expired session: sessionFetch refreshes it before a write
       }
@@ -171,7 +189,10 @@ async function loadOccurrences(offset = 0) {
     ticked.value = next
   } catch (failure) {
     if (mine !== generation) return
-    loadError.value = failure instanceof TypeError ? 'Unable to reach the server. Check your connection and try again.' : failure.message
+    loadError.value =
+      failure instanceof TypeError
+        ? 'Unable to reach the server. Check your connection and try again.'
+        : failure.message
   } finally {
     if (mine === generation) loading.value = false
   }
@@ -183,7 +204,10 @@ async function loadComments(before = null) {
   const mine = ++commentsGeneration
   commentsError.value = ''
   try {
-    const response = await fetch(`/api/glyphs/${sign}/annotations${before ? `?before=${before}` : ''}`, { cache: 'no-store' })
+    const response = await fetch(
+      `/api/glyphs/${sign}/annotations${before ? `?before=${before}` : ''}`,
+      { cache: 'no-store' },
+    )
     if (!response.ok) throw new Error(await readError(response))
     const page = await response.json()
     if (mine !== commentsGeneration) return
@@ -191,7 +215,8 @@ async function loadComments(before = null) {
     commentsMore.value = page.next_before
   } catch (failure) {
     if (mine !== commentsGeneration) return
-    commentsError.value = failure instanceof TypeError ? 'Comments could not be loaded.' : failure.message
+    commentsError.value =
+      failure instanceof TypeError ? 'Comments could not be loaded.' : failure.message
   }
 }
 
@@ -260,7 +285,10 @@ async function submit() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         body: trimmed.value,
-        targets: tickedItems.value.map((item) => ({ tablet: item.tablet, position: item.position })),
+        targets: tickedItems.value.map((item) => ({
+          tablet: item.tablet,
+          position: item.position,
+        })),
       }),
     })
     if (response.status === 401) {
@@ -274,7 +302,12 @@ async function submit() {
     if (sign === active.value) comments.value = [saved, ...comments.value]
     notice.value = `Saved on ${count} occurrence${count === 1 ? '' : 's'}.`
   } catch (failure) {
-    postError.value = failure.status === 401 ? 'Please log in to comment.' : failure instanceof TypeError ? 'Unable to reach the server. Your comment was not saved.' : failure.message
+    postError.value =
+      failure.status === 401
+        ? 'Please log in to comment.'
+        : failure instanceof TypeError
+          ? 'Unable to reach the server. Your comment was not saved.'
+          : failure.message
   } finally {
     posting.value = false
   }
@@ -283,11 +316,16 @@ async function submit() {
 async function remove(comment) {
   postError.value = notice.value = ''
   try {
-    const response = await sessionFetch(`/api/glyphs/annotations/${comment.id}`, { method: 'DELETE' })
+    const response = await sessionFetch(`/api/glyphs/annotations/${comment.id}`, {
+      method: 'DELETE',
+    })
     if (!response.ok && response.status !== 404) throw new Error(await readError(response))
     comments.value = comments.value.filter((other) => other.id !== comment.id)
   } catch (failure) {
-    postError.value = failure instanceof TypeError ? 'Unable to reach the server. The comment was not deleted.' : failure.message
+    postError.value =
+      failure instanceof TypeError
+        ? 'Unable to reach the server. The comment was not deleted.'
+        : failure.message
   }
 }
 
@@ -298,41 +336,71 @@ const when = (iso) => new Date(iso).toISOString().slice(0, 10)
 </script>
 
 <template>
-  <section v-if="tabs.length" ref="root" class="rounded-3xl bg-card p-4 sm:p-6" :class="{ compact }" aria-labelledby="glyph-pane-title" data-testid="glyph-pane">
+  <section
+    v-if="tabs.length"
+    ref="root"
+    class="rounded-3xl bg-card p-4 sm:p-6"
+    :class="{ compact }"
+    aria-labelledby="glyph-pane-title"
+    data-testid="glyph-pane"
+  >
     <!-- Compact: the selected glyph sits on the title row instead of in its own block. -->
     <div :class="{ 'pane-head': compact }">
-    <h2 id="glyph-pane-title" class="text-xl font-bold">Other tablets with this sign</h2>
+      <h2 id="glyph-pane-title" class="text-xl font-bold">Other tablets with this sign</h2>
+
+      <div
+        v-if="active"
+        class="picked-row mt-3 flex flex-wrap items-center gap-4 rounded-xl bg-page p-3"
+        data-testid="glyph-selected"
+        aria-labelledby="glyph-selected-title"
+      >
+        <h3 id="glyph-selected-title" class="sr-only">Selected glyph</h3>
+        <!-- The clicked crop; when there is none but a Unicode character is shown, the empty box is left out. -->
+        <div
+          v-if="clickedImage || !activeCharacter"
+          class="picked-box flex h-24 w-24 shrink-0 items-center justify-center rounded bg-white"
+        >
+          <img
+            v-if="clickedImage"
+            :src="clickedImage"
+            :alt="`The glyph you selected, read as ${active}`"
+            class="max-h-full max-w-full"
+            data-testid="glyph-selected-crop"
+          />
+          <span v-else class="px-1 text-center text-xs text-ink/80">No image of the glyph</span>
+        </div>
+        <div
+          v-if="activeCharacter"
+          class="picked-box linear-a flex h-24 w-24 shrink-0 items-center justify-center rounded bg-white text-7xl"
+          role="img"
+          :aria-label="`Unicode character for ${active}`"
+          data-testid="glyph-selected-character"
+        >
+          {{ activeCharacter }}
+        </div>
+        <div class="min-w-0">
+          <p class="text-lg font-bold" data-testid="glyph-selected-sign">
+            {{ active }}<span v-if="reading" class="font-normal"> ({{ reading }})</span>
+          </p>
+          <p v-if="activeTab?.probability !== undefined" class="text-sm">
+            The reader's confidence: {{ percent(activeTab.probability) }}
+          </p>
+          <p
+            v-if="charactersKnown && !activeCharacter"
+            class="text-sm text-ink/80"
+            data-testid="glyph-selected-no-character"
+          >
+            This sign has no Unicode character.
+          </p>
+        </div>
+      </div>
+    </div>
 
     <div
-      v-if="active"
-      class="picked-row mt-3 flex flex-wrap items-center gap-4 rounded-xl bg-page p-3"
-      data-testid="glyph-selected"
-      aria-labelledby="glyph-selected-title"
+      role="tablist"
+      aria-label="The reader's best guesses for this sign"
+      class="mt-3 flex flex-wrap gap-2"
     >
-      <h3 id="glyph-selected-title" class="sr-only">Selected glyph</h3>
-      <!-- The clicked crop; when there is none but a Unicode character is shown, the empty box is left out. -->
-      <div v-if="clickedImage || !activeCharacter" class="picked-box flex h-24 w-24 shrink-0 items-center justify-center rounded bg-white">
-        <img v-if="clickedImage" :src="clickedImage" :alt="`The glyph you selected, read as ${active}`" class="max-h-full max-w-full" data-testid="glyph-selected-crop" />
-        <span v-else class="px-1 text-center text-xs text-ink/80">No image of the glyph</span>
-      </div>
-      <div
-        v-if="activeCharacter"
-        class="picked-box linear-a flex h-24 w-24 shrink-0 items-center justify-center rounded bg-white text-7xl"
-        role="img"
-        :aria-label="`Unicode character for ${active}`"
-        data-testid="glyph-selected-character"
-      >
-        {{ activeCharacter }}
-      </div>
-      <div class="min-w-0">
-        <p class="text-lg font-bold" data-testid="glyph-selected-sign">{{ active }}<span v-if="reading" class="font-normal"> ({{ reading }})</span></p>
-        <p v-if="activeTab?.probability !== undefined" class="text-sm">The reader's confidence: {{ percent(activeTab.probability) }}</p>
-        <p v-if="charactersKnown && !activeCharacter" class="text-sm text-ink/80" data-testid="glyph-selected-no-character">This sign has no Unicode character.</p>
-      </div>
-    </div>
-    </div>
-
-    <div role="tablist" aria-label="The reader's best guesses for this sign" class="mt-3 flex flex-wrap gap-2">
       <button
         v-for="(tab, index) in tabs"
         :id="`glyph-tab-${tab.sign}`"
@@ -341,7 +409,11 @@ const when = (iso) => new Date(iso).toISOString().slice(0, 10)
         role="tab"
         data-testid="glyph-tab"
         :aria-selected="tab.sign === active"
-        :aria-label="characters[tab.sign] ? `${tab.label}${tab.probability !== undefined ? `, ${percent(tab.probability)}` : ''}` : undefined"
+        :aria-label="
+          characters[tab.sign]
+            ? `${tab.label}${tab.probability !== undefined ? `, ${percent(tab.probability)}` : ''}`
+            : undefined
+        "
         :disabled="posting"
         :tabindex="tab.sign === active ? 0 : -1"
         class="cursor-pointer rounded px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -349,16 +421,33 @@ const when = (iso) => new Date(iso).toISOString().slice(0, 10)
         @click="openTab(tab.sign)"
         @keydown="moveTab($event, index)"
       >
-        <SignPreview :sign="tab.sign" :glyph="characters[tab.sign] || ''" :preview-url="`/glyphs/${encodeURIComponent(tab.sign)}/preview.png`" :size="28" class="mr-2 align-middle" />
-        <span v-if="characters[tab.sign]" class="linear-a mr-1 text-lg align-middle" aria-hidden="true" data-testid="glyph-tab-character">{{ characters[tab.sign] }}</span>{{ tab.label }}<span v-if="tab.probability !== undefined"> · {{ percent(tab.probability) }}</span>
+        <SignPreview
+          :sign="tab.sign"
+          :glyph="characters[tab.sign] || ''"
+          :preview-url="`/glyphs/${encodeURIComponent(tab.sign)}/preview.png`"
+          :size="28"
+          class="mr-2 align-middle"
+        />
+        <span
+          v-if="characters[tab.sign]"
+          class="linear-a mr-1 text-lg align-middle"
+          aria-hidden="true"
+          data-testid="glyph-tab-character"
+          >{{ characters[tab.sign] }}</span
+        >{{ tab.label
+        }}<span v-if="tab.probability !== undefined"> · {{ percent(tab.probability) }}</span>
       </button>
     </div>
-    <p v-if="tabs.length > 1" class="mt-1 text-sm text-ink/80">The reader can be wrong: check its other guesses too.</p>
+    <p v-if="tabs.length > 1" class="mt-1 text-sm text-ink/80">
+      The reader can be wrong: check its other guesses too.
+    </p>
 
     <p v-if="loading && !items.length" role="status" class="mt-4">Loading tablets…</p>
     <div v-if="loadError" role="alert" class="mt-4 text-confidence-low">
       {{ loadError }}
-      <button type="button" class="ml-2 cursor-pointer underline" @click="loadOccurrences()">Try again</button>
+      <button type="button" class="ml-2 cursor-pointer underline" @click="loadOccurrences()">
+        Try again
+      </button>
     </div>
     <p v-else-if="missing" class="mt-4">No corpus tablet has {{ active }}.</p>
 
@@ -366,10 +455,20 @@ const when = (iso) => new Date(iso).toISOString().slice(0, 10)
       <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <p data-testid="glyph-count">
           {{ total }} occurrence{{ total === 1 ? '' : 's' }} of {{ active }},
-          {{ rankedBy === 'glyph' ? 'most similar to your glyph first' : rankedBy === 'centre' ? 'most typical first' : 'in corpus order' }}
+          {{
+            rankedBy === 'glyph'
+              ? 'most similar to your glyph first'
+              : rankedBy === 'centre'
+                ? 'most typical first'
+                : 'in corpus order'
+          }}
         </p>
-        <button type="button" class="cursor-pointer underline" @click="selectAll">Select all</button>
-        <button type="button" class="cursor-pointer underline" @click="selectNone">Select none</button>
+        <button type="button" class="cursor-pointer underline" @click="selectAll">
+          Select all
+        </button>
+        <button type="button" class="cursor-pointer underline" @click="selectNone">
+          Select none
+        </button>
       </div>
 
       <ul
@@ -425,14 +524,26 @@ const when = (iso) => new Date(iso).toISOString().slice(0, 10)
             Possible mislabel
           </p>
         </li>
-        <li v-if="items.length < total" class="flex w-40 shrink-0 snap-start items-center justify-center">
-          <button type="button" class="cursor-pointer rounded bg-bar px-4 py-2 font-medium hover:brightness-95" :disabled="loading" @click="loadOccurrences(items.length)">
+        <li
+          v-if="items.length < total"
+          class="flex w-40 shrink-0 snap-start items-center justify-center"
+        >
+          <button
+            type="button"
+            class="cursor-pointer rounded bg-bar px-4 py-2 font-medium hover:brightness-95"
+            :disabled="loading"
+            @click="loadOccurrences(items.length)"
+          >
             {{ loading ? 'Loading…' : `Load more (${total - items.length})` }}
           </button>
         </li>
       </ul>
 
-      <form class="mt-4 flex flex-col gap-2" data-testid="glyph-comment-form" @submit.prevent="submit">
+      <form
+        class="mt-4 flex flex-col gap-2"
+        data-testid="glyph-comment-form"
+        @submit.prevent="submit"
+      >
         <template v-if="sessionUser">
           <label for="glyph-comment" class="font-bold">Your comment</label>
           <textarea
@@ -449,13 +560,20 @@ const when = (iso) => new Date(iso).toISOString().slice(0, 10)
               class="cursor-pointer rounded bg-bar px-4 py-1.5 font-medium hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
               :disabled="!canSubmit"
             >
-              Comment on {{ tickedItems.length }} occurrence{{ tickedItems.length === 1 ? '' : 's' }}
+              Comment on {{ tickedItems.length }} occurrence{{
+                tickedItems.length === 1 ? '' : 's'
+              }}
             </button>
             <span class="text-sm text-ink/80">{{ trimmed.length }}/{{ MAX_COMMENT }}</span>
           </div>
         </template>
         <p v-else>
-          <RouterLink :to="loginTarget" class="font-bold underline hover:text-accent" data-testid="glyph-login-link">Log in</RouterLink>
+          <RouterLink
+            :to="loginTarget"
+            class="font-bold underline hover:text-accent"
+            data-testid="glyph-login-link"
+            >Log in</RouterLink
+          >
           to comment on the occurrences you ticked.
         </p>
         <p v-if="postError" role="alert" class="text-confidence-low">{{ postError }}</p>
@@ -468,12 +586,19 @@ const when = (iso) => new Date(iso).toISOString().slice(0, 10)
       <p v-if="commentsError" role="alert" class="text-confidence-low">{{ commentsError }}</p>
       <p v-else-if="!comments.length" class="text-sm text-ink/80">No comments yet.</p>
       <ul class="mt-2 space-y-3">
-        <li v-for="comment in comments" :key="comment.id" class="rounded-xl bg-page p-3 text-sm" data-testid="glyph-comment">
+        <li
+          v-for="comment in comments"
+          :key="comment.id"
+          class="rounded-xl bg-page p-3 text-sm"
+          data-testid="glyph-comment"
+        >
           <p class="whitespace-pre-wrap break-words">{{ comment.body }}</p>
           <p class="mt-1 text-ink/80">
-            {{ comment.author.username }} · {{ when(comment.created_at) }} · on {{ comment.targets.length }}
-            occurrence{{ comment.targets.length === 1 ? '' : 's' }}
-            <span class="sr-only">: {{ comment.targets.map((t) => `${t.tablet} ${t.position}`).join(', ') }}</span>
+            {{ comment.author.username }} · {{ when(comment.created_at) }} · on
+            {{ comment.targets.length }} occurrence{{ comment.targets.length === 1 ? '' : 's' }}
+            <span class="sr-only"
+              >: {{ comment.targets.map((t) => `${t.tablet} ${t.position}`).join(', ') }}</span
+            >
           </p>
           <button
             v-if="sessionUser && sessionUser.id === comment.author.id"
@@ -485,26 +610,61 @@ const when = (iso) => new Date(iso).toISOString().slice(0, 10)
           </button>
         </li>
       </ul>
-      <button v-if="commentsMore" type="button" class="mt-2 cursor-pointer underline" @click="loadComments(commentsMore)">Older comments</button>
+      <button
+        v-if="commentsMore"
+        type="button"
+        class="mt-2 cursor-pointer underline"
+        @click="loadComments(commentsMore)"
+      >
+        Older comments
+      </button>
     </div>
 
     <p v-if="credit" class="mt-4 text-xs text-ink/80">
       {{ credit.text }}
-      <a :href="credit.url" target="_blank" rel="noopener" class="underline">{{ credit.licence }}</a>.
+      <a :href="credit.url" target="_blank" rel="noopener" class="underline">{{ credit.licence }}</a
+      >.
     </p>
   </section>
 </template>
 
 <style scoped>
 /* Compact: about 170 px shorter, so the whole pane fits beside the Benchmarks sign grid. */
-.compact { padding: 0.75rem; }
-.compact #glyph-pane-title { font-size: 1rem; }
-.compact :where(.mt-4) { margin-top: 0.5rem; }
-.compact :where(.mt-3) { margin-top: 0.375rem; }
-.compact .picked-box { height: 3rem; width: 3rem; font-size: 2.25rem; }
-.compact .pane-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.compact .pane-head .picked-row { margin-top: 0; padding: 0.25rem 0.5rem; gap: 0.5rem; }
-.compact .pane-head [data-testid='glyph-selected-sign'] { font-size: 1rem; }
-.compact .card-crop { height: 4rem; }
-.compact .card-thumb { height: 5rem; }
+.compact {
+  padding: 0.75rem;
+}
+.compact #glyph-pane-title {
+  font-size: 1rem;
+}
+.compact :where(.mt-4) {
+  margin-top: 0.5rem;
+}
+.compact :where(.mt-3) {
+  margin-top: 0.375rem;
+}
+.compact .picked-box {
+  height: 3rem;
+  width: 3rem;
+  font-size: 2.25rem;
+}
+.compact .pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.compact .pane-head .picked-row {
+  margin-top: 0;
+  padding: 0.25rem 0.5rem;
+  gap: 0.5rem;
+}
+.compact .pane-head [data-testid='glyph-selected-sign'] {
+  font-size: 1rem;
+}
+.compact .card-crop {
+  height: 4rem;
+}
+.compact .card-thumb {
+  height: 5rem;
+}
 </style>

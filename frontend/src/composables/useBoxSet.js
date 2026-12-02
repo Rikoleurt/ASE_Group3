@@ -22,8 +22,19 @@ export function clampBox({ x, y, w, h }) {
 }
 
 // A box's epigraphic marks (workbench, story F), as the API gives them when none are set.
-export const NO_MARKS = Object.freeze({ certainty: 'certain', damage: 'none', alternatives: [], word_end: false, line: null, seq: null })
-export const marksOf = (box) => ({ ...NO_MARKS, ...(box?.marks ?? {}), alternatives: [...(box?.marks?.alternatives ?? [])] })
+export const NO_MARKS = Object.freeze({
+  certainty: 'certain',
+  damage: 'none',
+  alternatives: [],
+  word_end: false,
+  line: null,
+  seq: null,
+})
+export const marksOf = (box) => ({
+  ...NO_MARKS,
+  ...box?.marks,
+  alternatives: [...(box?.marks?.alternatives ?? [])],
+})
 const sameMarks = (a, b) => JSON.stringify(marksOf(a)) === JSON.stringify(marksOf(b))
 
 /**
@@ -46,15 +57,28 @@ export function diff(saved, working) {
     if ('box' in change || 'sign' in change || 'marks' in change) changes.push(change)
   }
   for (const box of working) {
-    if (box.id < 0) changes.push({ op: 'add', box: { ...box.box }, sign: box.sign, ...(sameMarks(box, {}) ? {} : { marks: marksOf(box) }) })
+    if (box.id < 0)
+      changes.push({
+        op: 'add',
+        box: { ...box.box },
+        sign: box.sign,
+        ...(sameMarks(box, {}) ? {} : { marks: marksOf(box) }),
+      })
   }
   return changes
 }
 
-const copyBoxes = (boxes) => boxes.map((box) => ({ ...box, box: { ...box.box }, marks: marksOf(box) }))
+const copyBoxes = (boxes) =>
+  boxes.map((box) => ({ ...box, box: { ...box.box }, marks: marksOf(box) }))
 const sameBoxes = (a, b) =>
   a.length === b.length &&
-  a.every((box, index) => box.id === b[index].id && box.sign === b[index].sign && sameBox(box.box, b[index].box) && sameMarks(box, b[index]))
+  a.every(
+    (box, index) =>
+      box.id === b[index].id &&
+      box.sign === b[index].sign &&
+      sameBox(box.box, b[index].box) &&
+      sameMarks(box, b[index]),
+  )
 
 /** Open (or make, the first time) your corrected copy of an analysis; resolves to its id. */
 export async function openCopy(analysisId) {
@@ -65,7 +89,14 @@ export async function openCopy(analysisId) {
   })
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    throw Object.assign(new Error(typeof body?.detail === 'string' ? body.detail : 'The boxes could not be opened for editing.'), { status: response.status })
+    throw Object.assign(
+      new Error(
+        typeof body?.detail === 'string'
+          ? body.detail
+          : 'The boxes could not be opened for editing.',
+      ),
+      { status: response.status },
+    )
   }
   return (await response.json()).id
 }
@@ -101,12 +132,18 @@ export function useBoxSet() {
     try {
       const response = await sessionFetch(`/api/box-sets/${encodeURIComponent(id)}`)
       if (!response.ok) {
-        const message = response.status === 404 ? 'This corrected copy was not found.' : 'The copy could not be loaded. Please try again.'
+        const message =
+          response.status === 404
+            ? 'This corrected copy was not found.'
+            : 'The copy could not be loaded. Please try again.'
         throw Object.assign(new Error(message), { status: response.status })
       }
       accept(await response.json())
     } catch (failed) {
-      error.value = failed instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : failed.message
+      error.value =
+        failed instanceof TypeError
+          ? "Couldn't reach the server. Check your connection and try again."
+          : failed.message
       if (failed.status === 401) throw failed
     } finally {
       loading.value = false
@@ -148,7 +185,18 @@ export function useBoxSet() {
 
   function addBox(box, sign = null) {
     const id = nextId--
-    change((next) => next.push({ id, box: clampBox(box), sign, origin: 'user', model_sign: null, model_confidence: null, candidates: [], changed: true }))
+    change((next) =>
+      next.push({
+        id,
+        box: clampBox(box),
+        sign,
+        origin: 'user',
+        model_sign: null,
+        model_confidence: null,
+        candidates: [],
+        changed: true,
+      }),
+    )
     return id
   }
 
@@ -179,7 +227,8 @@ export function useBoxSet() {
   function setOrder(lines) {
     change((next) => {
       const place = new Map(lines.flatMap((ids, line) => ids.map((id, seq) => [id, { line, seq }])))
-      for (const box of next) box.marks = { ...marksOf(box), line: null, seq: null, ...(place.get(box.id) ?? {}) }
+      for (const box of next)
+        box.marks = { ...marksOf(box), line: null, seq: null, ...place.get(box.id) }
     })
   }
 
@@ -206,11 +255,17 @@ export function useBoxSet() {
         error.value = body.detail
         return false
       }
-      if (!response.ok) throw new Error(await failure(response, 'Your changes could not be saved. Please try again.'))
+      if (!response.ok)
+        throw new Error(
+          await failure(response, 'Your changes could not be saved. Please try again.'),
+        )
       accept(await response.json())
       return true
     } catch (failed) {
-      error.value = failed instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : failed.message
+      error.value =
+        failed instanceof TypeError
+          ? "Couldn't reach the server. Check your connection and try again."
+          : failed.message
       return false
     } finally {
       saving.value = false
@@ -229,5 +284,31 @@ export function useBoxSet() {
     error.value = ''
   }
 
-  return { copy, boxes, history, loading, saving, error, conflict, changes, dirty, load, accept, addBox, setBox, setSign, removeBox, beginGesture, place, endGesture, undo, discard, save, takeNewer, showConflict, setMarks, setOrder }
+  return {
+    copy,
+    boxes,
+    history,
+    loading,
+    saving,
+    error,
+    conflict,
+    changes,
+    dirty,
+    load,
+    accept,
+    addBox,
+    setBox,
+    setSign,
+    removeBox,
+    beginGesture,
+    place,
+    endGesture,
+    undo,
+    discard,
+    save,
+    takeNewer,
+    showConflict,
+    setMarks,
+    setOrder,
+  }
 }

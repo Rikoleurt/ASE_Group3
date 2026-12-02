@@ -83,7 +83,9 @@ class AdminUser(BaseModel):
     email: EmailStr
     admin: bool
     reviewer: bool
-    reviewer_from_env: bool = Field(description="Named in SIGN_REVIEWERS, so a reviewer whatever the role says.")
+    reviewer_from_env: bool = Field(
+        description="Named in SIGN_REVIEWERS, so a reviewer whatever the role says."
+    )
 
 
 class AdminUserPage(BaseModel):

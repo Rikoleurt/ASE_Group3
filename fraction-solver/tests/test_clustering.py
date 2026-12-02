@@ -33,7 +33,9 @@ def test_kmeans_recovers_separated_classes_and_is_seeded():
 
 def test_dbscan_finds_clusters_and_noise():
     x, labels = blobs()
-    found = clustering.dbscan(np.vstack([x, clustering.normalise(np.ones((1, 8)))]), eps=0.3, min_samples=5)
+    found = clustering.dbscan(
+        np.vstack([x, clustering.normalise(np.ones((1, 8)))]), eps=0.3, min_samples=5
+    )
     assert found[-1] == -1
     assert found[:-1].max() + 1 == 4
     assert clustering.purity(found[:-1], labels) == 1.0
@@ -72,7 +74,11 @@ def test_uploaded_crop_validation():
     ink = glyphembed.ink_from_png_bytes(png(box=(5, 5, 25, 20)))
     assert ink.shape == (40, 30) and ink[10, 10] and not ink[35, 2]
     assert glyphembed.prepared(ink).shape[2] == 3
-    for bad in (b"not an image", b"\x89PNG\r\n\x1a\n" + b"0" * 10, b"x" * (glyphembed.MAX_CROP_BYTES + 1)):
+    for bad in (
+        b"not an image",
+        b"\x89PNG\r\n\x1a\n" + b"0" * 10,
+        b"x" * (glyphembed.MAX_CROP_BYTES + 1),
+    ):
         with pytest.raises(glyphembed.BadCrop):
             glyphembed.ink_from_png_bytes(bad)
     with pytest.raises(glyphembed.BadCrop):

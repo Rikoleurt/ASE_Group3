@@ -42,7 +42,10 @@ def test_unlisted_file_is_not_served(history):
     assert client.get("/benchmarks/nope").status_code == 404
 
 
-@pytest.mark.parametrize("name", ["..", "../secret", "..%2Fsecret", "%2e%2e%2fsecret", "a/b", "a%5Cb", "index%00", "x" * 200])
+@pytest.mark.parametrize(
+    "name",
+    ["..", "../secret", "..%2Fsecret", "%2e%2e%2fsecret", "a/b", "a%5Cb", "index%00", "x" * 200],
+)
 def test_traversal_is_rejected(history, name):
     assert client.get(f"/benchmarks/{name}").status_code in (404, 422)
 
@@ -68,6 +71,7 @@ def test_changed_file_is_re_read(history):
     path = history / "signs-v1.json"
     path.write_text(json.dumps({"version": "signs-v1", "signs": [1]}), encoding="utf-8")
     import os
+
     stat = path.stat()
     os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10_000_000))
     assert client.get("/benchmarks/signs-v1").json()["signs"] == [1]

@@ -2,6 +2,7 @@
 
 The levels and what they allow are in backend/app/sharing.py.
 """
+
 from datetime import timezone
 from typing import Annotated
 
@@ -68,13 +69,22 @@ def _sharing(controller: BoxSetDataController, set_id: int, everyone: str) -> Sh
         rows = controller.shares(set_id)
     except DatabaseError as error:
         raise HTTPException(503, UNAVAILABLE) from error
-    return Sharing(everyone=everyone, shares=[
-        Share(user=UserRef(id=row["user_id"], username=row["username"]), permission=row["permission"]) for row in rows])
+    return Sharing(
+        everyone=everyone,
+        shares=[
+            Share(
+                user=UserRef(id=row["user_id"], username=row["username"]),
+                permission=row["permission"],
+            )
+            for row in rows
+        ],
+    )
 
 
 @router.get("/users/search", response_model=list[UserRef], responses=ERRORS)
-def search_users(user: CurrentUser, users: Users,
-                 q: Annotated[str, Query(min_length=2, max_length=255)]) -> list[UserRef]:
+def search_users(
+    user: CurrentUser, users: Users, q: Annotated[str, Query(min_length=2, max_length=255)]
+) -> list[UserRef]:
     """Usernames starting with `q`, to share with. Logged-in users only; at most 10; never emails."""
     try:
         rows = users.search_usernames(q.strip(), 10, user.id)
@@ -90,10 +100,18 @@ def get_sharing(set_id: Identifier, user: CurrentUser, controller: Controller) -
     return _sharing(controller, set_id, record.get("everyone") or "none")
 
 
-@router.put("/box-sets/{set_id}/shares/{user_id}", response_model=Sharing,
-            responses={**ERRORS, 409: {"model": ApiError}})
-def share(set_id: Identifier, user_id: Identifier, request: ShareRequest, user: AuthenticatedWrite,
-          controller: Controller) -> Sharing:
+@router.put(
+    "/box-sets/{set_id}/shares/{user_id}",
+    response_model=Sharing,
+    responses={**ERRORS, 409: {"model": ApiError}},
+)
+def share(
+    set_id: Identifier,
+    user_id: Identifier,
+    request: ShareRequest,
+    user: AuthenticatedWrite,
+    controller: Controller,
+) -> Sharing:
     """Share the copy with someone, or change their level."""
     record = access(controller, set_id, user, "manage")
     if user_id == record["owner_id"]:
@@ -101,24 +119,43 @@ def share(set_id: Identifier, user_id: Identifier, request: ShareRequest, user: 
     if user_id == user.id:
         raise HTTPException(409, "You cannot change your own access.")
     try:
-        if record["permission"] != "owner" and "manage" in (request.permission, controller.share_of(set_id, user_id)):
+        if record["permission"] != "owner" and "manage" in (
+            request.permission,
+            controller.share_of(set_id, user_id),
+        ):
             raise HTTPException(403, OWNER_ONLY_MANAGE)
         if not controller.set_share(set_id, user_id, request.permission, user.id):
             raise HTTPException(404, "User not found.")
     except DatabaseError as error:
         raise HTTPException(503, UNAVAILABLE) from error
-    can = {"view": "view it", "comment": "comment on it", "edit": "edit it", "manage": "manage it"}[request.permission]
-    notify([user_id], "share", user.id, f"{user.username} shared {copy_name(record)} with you: you can {can}.",
-           f"/box-sets/{set_id}", record.get("tablet_slug"))
+    can = {"view": "view it", "comment": "comment on it", "edit": "edit it", "manage": "manage it"}[
+        request.permission
+    ]
+    notify(
+        [user_id],
+        "share",
+        user.id,
+        f"{user.username} shared {copy_name(record)} with you: you can {can}.",
+        f"/box-sets/{set_id}",
+        record.get("tablet_slug"),
+    )
     return _sharing(controller, set_id, record.get("everyone") or "none")
 
 
-@router.delete("/box-sets/{set_id}/shares/{user_id}", status_code=status.HTTP_204_NO_CONTENT, responses=ERRORS)
-def unshare(set_id: Identifier, user_id: Identifier, user: AuthenticatedWrite, controller: Controller) -> Response:
+@router.delete(
+    "/box-sets/{set_id}/shares/{user_id}", status_code=status.HTTP_204_NO_CONTENT, responses=ERRORS
+)
+def unshare(
+    set_id: Identifier, user_id: Identifier, user: AuthenticatedWrite, controller: Controller
+) -> Response:
     """Stop sharing the copy with someone. Anyone may also remove their own access."""
     record = access(controller, set_id, user, "view" if user_id == user.id else "manage")
     try:
-        if user_id != user.id and record["permission"] != "owner" and controller.share_of(set_id, user_id) == "manage":
+        if (
+            user_id != user.id
+            and record["permission"] != "owner"
+            and controller.share_of(set_id, user_id) == "manage"
+        ):
             raise HTTPException(403, OWNER_ONLY_MANAGE)
         controller.remove_share(set_id, user_id)
     except DatabaseError as error:
@@ -127,8 +164,9 @@ def unshare(set_id: Identifier, user_id: Identifier, user: AuthenticatedWrite, c
 
 
 @router.put("/box-sets/{set_id}/everyone", response_model=Sharing, responses=ERRORS)
-def share_with_everyone(set_id: Identifier, request: EveryoneRequest, user: AuthenticatedWrite,
-                        controller: Controller) -> Sharing:
+def share_with_everyone(
+    set_id: Identifier, request: EveryoneRequest, user: AuthenticatedWrite, controller: Controller
+) -> Sharing:
     """Every logged-in user's level on the copy: none, view, comment or edit."""
     access(controller, set_id, user, "manage")
     try:
@@ -139,8 +177,9 @@ def share_with_everyone(set_id: Identifier, request: EveryoneRequest, user: Auth
 
 
 @router.get("/users/me/shared-copies", response_model=list[SharedCopy], responses=ERRORS)
-def shared_with_me(user: CurrentUser, controller: Controller,
-                   limit: Annotated[int, Query(ge=1, le=200)] = 100) -> list[SharedCopy]:
+def shared_with_me(
+    user: CurrentUser, controller: Controller, limit: Annotated[int, Query(ge=1, le=200)] = 100
+) -> list[SharedCopy]:
     """Other people's corrected copies you can open, most recently changed first."""
     try:
         rows = controller.shared_with(user.id, limit)
@@ -152,9 +191,18 @@ def shared_with_me(user: CurrentUser, controller: Controller,
         best = max((row["share"], everyone), key=rank)
         if not allows(best, "view"):
             continue
-        copies.append(SharedCopy(
-            id=row["id"], owner=row["owner"], kind="analysis" if row["analysis_id"] is not None else "tablet",
-            title=row["filename"] or (row["tablet_slug"] or "").replace("-", " "), permission=best,
-            shared_with_everyone=everyone is not None,
-            updated_at=row["updated_at"].replace(tzinfo=timezone.utc).isoformat().replace("+00:00", "Z")))
+        copies.append(
+            SharedCopy(
+                id=row["id"],
+                owner=row["owner"],
+                kind="analysis" if row["analysis_id"] is not None else "tablet",
+                title=row["filename"] or (row["tablet_slug"] or "").replace("-", " "),
+                permission=best,
+                shared_with_everyone=everyone is not None,
+                updated_at=row["updated_at"]
+                .replace(tzinfo=timezone.utc)
+                .isoformat()
+                .replace("+00:00", "Z"),
+            )
+        )
     return copies

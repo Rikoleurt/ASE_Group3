@@ -7,14 +7,49 @@ import SharedView from '../views/SharedView.vue'
 import { forgetSession } from '../state/session'
 
 const SESSION = { user: { id: 8, username: 'u8', email: 'u8@ase3.com' }, csrf_token: 'csrf' }
-const json = (body, status = 200) => Promise.resolve({ ok: status < 400, status, json: async () => body })
-const box = { id: 1, box: { x: 0.1, y: 0.1, w: 0.1, h: 0.1 }, sign: 'AB81', origin: 'model', model_sign: 'AB81', model_confidence: 80,
-  candidates: [{ sign: 'AB02', label: 'AB02 (ro)', roles: [], probability: 20 }], changed: false }
+const json = (body, status = 200) =>
+  Promise.resolve({ ok: status < 400, status, json: async () => body })
+const box = {
+  id: 1,
+  box: { x: 0.1, y: 0.1, w: 0.1, h: 0.1 },
+  sign: 'AB81',
+  origin: 'model',
+  model_sign: 'AB81',
+  model_confidence: 80,
+  candidates: [{ sign: 'AB02', label: 'AB02 (ro)', roles: [], probability: 20 }],
+  changed: false,
+}
 const copy = (permission, extra = {}) => ({
-  id: 5, owner: 'anouk', permission, everyone: 'none', source: { kind: 'analysis', analysis_id: 12, tablet: null, filename: 'tablet.png' },
-  start: 'model', version: 0, width: 100, height: 100, image_url: '/box-sets/5/image', created_at: '2026-11-18T09:00:00Z',
-  updated_at: '2026-11-18T09:00:00Z', boxes: [box],
-  reading: { symbol_interpretation: 'ku', summary: '1 sign.', lines: [], formulas: [], signs: [{ id: 1, sign: 'AB81', label: 'AB81 (ku)', role: 'syllabogram', box: box.box, confidence: 80, candidates: [] }] },
+  id: 5,
+  owner: 'anouk',
+  permission,
+  everyone: 'none',
+  source: { kind: 'analysis', analysis_id: 12, tablet: null, filename: 'tablet.png' },
+  start: 'model',
+  version: 0,
+  width: 100,
+  height: 100,
+  image_url: '/box-sets/5/image',
+  created_at: '2026-11-18T09:00:00Z',
+  updated_at: '2026-11-18T09:00:00Z',
+  boxes: [box],
+  reading: {
+    symbol_interpretation: 'ku',
+    summary: '1 sign.',
+    lines: [],
+    formulas: [],
+    signs: [
+      {
+        id: 1,
+        sign: 'AB81',
+        label: 'AB81 (ku)',
+        role: 'syllabogram',
+        box: box.box,
+        confidence: 80,
+        candidates: [],
+      },
+    ],
+  },
   ...extra,
 })
 
@@ -37,8 +72,10 @@ function stubServer(routes) {
     const key = `${options.method ?? 'GET'} ${url}`
     if (url === '/api/users/me') return json(SESSION)
     // The history and comment panels (#86) start empty unless a test says otherwise.
-    if (!routes[`${options.method ?? 'GET'} ${url}`] && /\/api\/box-sets\/\d+\/comments$/.test(url)) return json([])
-    if (!routes[`${options.method ?? 'GET'} ${url}`] && /\/api\/box-sets\/\d+\/changes\?/.test(url)) return json({ items: [], next_before: null })
+    if (!routes[`${options.method ?? 'GET'} ${url}`] && /\/api\/box-sets\/\d+\/comments$/.test(url))
+      return json([])
+    if (!routes[`${options.method ?? 'GET'} ${url}`] && /\/api\/box-sets\/\d+\/changes\?/.test(url))
+      return json({ items: [], next_before: null })
     if (url === '/api/corrections/catalogue') return json([])
     return routes[key] ? routes[key](options) : json({ detail: `unexpected ${key}` }, 500)
   })
@@ -47,7 +84,10 @@ function stubServer(routes) {
 }
 
 describe('Share dialog', () => {
-  const SHARING = { everyone: 'none', shares: [{ user: { id: 9, username: 'ahmed' }, permission: 'view' }] }
+  const SHARING = {
+    everyone: 'none',
+    shares: [{ user: { id: 9, username: 'ahmed' }, permission: 'view' }],
+  }
 
   async function render() {
     wrapper = mount(ShareDialog, { props: { setId: 5 } })
@@ -57,7 +97,11 @@ describe('Share dialog', () => {
   it('lists people with access and changes a level', async () => {
     const fetch = stubServer({
       'GET /api/box-sets/5/shares': () => json(SHARING),
-      'PUT /api/box-sets/5/shares/9': (options) => json({ ...SHARING, shares: [{ ...SHARING.shares[0], permission: JSON.parse(options.body).permission }] }),
+      'PUT /api/box-sets/5/shares/9': (options) =>
+        json({
+          ...SHARING,
+          shares: [{ ...SHARING.shares[0], permission: JSON.parse(options.body).permission }],
+        }),
     })
     await render()
     const row = wrapper.get('[data-testid="share-row"]')
@@ -73,8 +117,19 @@ describe('Share dialog', () => {
   it('finds people by username and adds them at the chosen level', async () => {
     const fetch = stubServer({
       'GET /api/box-sets/5/shares': () => json(SHARING),
-      'GET /api/users/search?q=an': () => json([{ id: 9, username: 'ahmed' }, { id: 10, username: 'anouk' }]),
-      'PUT /api/box-sets/5/shares/10': () => json({ ...SHARING, shares: [...SHARING.shares, { user: { id: 10, username: 'anouk' }, permission: 'comment' }] }),
+      'GET /api/users/search?q=an': () =>
+        json([
+          { id: 9, username: 'ahmed' },
+          { id: 10, username: 'anouk' },
+        ]),
+      'PUT /api/box-sets/5/shares/10': () =>
+        json({
+          ...SHARING,
+          shares: [
+            ...SHARING.shares,
+            { user: { id: 10, username: 'anouk' }, permission: 'comment' },
+          ],
+        }),
     })
     await render()
     await wrapper.get('#share-search').setValue('a')
@@ -98,7 +153,8 @@ describe('Share dialog', () => {
   it('removes someone and sets the level for everyone', async () => {
     stubServer({
       'GET /api/box-sets/5/shares': () => json(SHARING),
-      'DELETE /api/box-sets/5/shares/9': () => Promise.resolve({ ok: true, status: 204, json: async () => null }),
+      'DELETE /api/box-sets/5/shares/9': () =>
+        Promise.resolve({ ok: true, status: 204, json: async () => null }),
       'PUT /api/box-sets/5/everyone': () => json({ everyone: 'view', shares: [] }),
     })
     await render()
@@ -108,13 +164,16 @@ describe('Share dialog', () => {
     await wrapper.get('#share-everyone').setValue('view')
     await flushPromises()
     expect(wrapper.emitted('changed').at(-1)[0].everyone).toBe('view')
-    expect(wrapper.findAll('#share-everyone option').map((o) => o.attributes('value'))).not.toContain('manage')
+    expect(
+      wrapper.findAll('#share-everyone option').map((o) => o.attributes('value')),
+    ).not.toContain('manage')
   })
 
   it('shows why a change was refused', async () => {
     stubServer({
       'GET /api/box-sets/5/shares': () => json(SHARING),
-      'PUT /api/box-sets/5/shares/9': () => json({ detail: 'You cannot change your own access.' }, 409),
+      'PUT /api/box-sets/5/shares/9': () =>
+        json({ detail: 'You cannot change your own access.' }, 409),
     })
     await render()
     await wrapper.get('[data-testid="share-row"] select').setValue('manage')
@@ -124,12 +183,15 @@ describe('Share dialog', () => {
 })
 
 async function renderPage(component, path, routePath) {
-  const router = createRouter({ history: createMemoryHistory(), routes: [
-    { path: routePath, component },
-    { path: '/box-sets/:id', component: { template: '<p>Editor</p>' } },
-    { path: '/profile/history/:id', component: { template: '<p>History</p>' } },
-    { path: '/login', component: { template: '<p>Login</p>' } },
-  ] })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: routePath, component },
+      { path: '/box-sets/:id', component: { template: '<p>Editor</p>' } },
+      { path: '/profile/history/:id', component: { template: '<p>History</p>' } },
+      { path: '/login', component: { template: '<p>Login</p>' } },
+    ],
+  })
   await router.push(path)
   await router.isReady()
   wrapper = mount({ template: '<RouterView />' }, { global: { plugins: [router] } })
@@ -141,7 +203,9 @@ describe('A shared copy in the editor', () => {
   it('is read only below edit, and says whose it is', async () => {
     stubServer({ 'GET /api/box-sets/5': () => json(copy('comment')) })
     await renderPage(BoxSetView, '/box-sets/5', '/box-sets/:id')
-    expect(wrapper.get('[data-testid="copy-owner"]').text()).toContain("anouk's corrected copy, shared with you: you can view and comment")
+    expect(wrapper.get('[data-testid="copy-owner"]').text()).toContain(
+      "anouk's corrected copy, shared with you: you can view and comment",
+    )
     expect(wrapper.find('[role="toolbar"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="share"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="read-only"]').exists()).toBe(true)
@@ -158,7 +222,10 @@ describe('A shared copy in the editor', () => {
     expect(wrapper.find('[role="toolbar"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="share"]').exists()).toBe(false)
     wrapper.unmount()
-    stubServer({ 'GET /api/box-sets/5': () => json(copy('manage', { everyone: 'view' })), 'GET /api/box-sets/5/shares': () => json({ everyone: 'view', shares: [] }) })
+    stubServer({
+      'GET /api/box-sets/5': () => json(copy('manage', { everyone: 'view' })),
+      'GET /api/box-sets/5/shares': () => json({ everyone: 'view', shares: [] }),
+    })
     await renderPage(BoxSetView, '/box-sets/5', '/box-sets/:id')
     const share = wrapper.get('[data-testid="share"]')
     expect(share.text()).toBe('Share · everyone logged in can view')
@@ -177,10 +244,29 @@ describe('A shared copy in the editor', () => {
 
 describe('Shared with me', () => {
   it('lists copies with their owner and your level', async () => {
-    stubServer({ 'GET /api/users/me/shared-copies': () => json([
-      { id: 5, owner: 'anouk', kind: 'analysis', title: 'tablet.png', permission: 'edit', shared_with_everyone: false, updated_at: '2026-11-18T09:00:00Z' },
-      { id: 6, owner: 'ahmed', kind: 'tablet', title: 'HT 13', permission: 'view', shared_with_everyone: true, updated_at: '2026-11-18T08:00:00Z' },
-    ]) })
+    stubServer({
+      'GET /api/users/me/shared-copies': () =>
+        json([
+          {
+            id: 5,
+            owner: 'anouk',
+            kind: 'analysis',
+            title: 'tablet.png',
+            permission: 'edit',
+            shared_with_everyone: false,
+            updated_at: '2026-11-18T09:00:00Z',
+          },
+          {
+            id: 6,
+            owner: 'ahmed',
+            kind: 'tablet',
+            title: 'HT 13',
+            permission: 'view',
+            shared_with_everyone: true,
+            updated_at: '2026-11-18T08:00:00Z',
+          },
+        ]),
+    })
     await renderPage(SharedView, '/shared', '/shared')
     const rows = wrapper.findAll('[data-testid="shared-copy"]')
     expect(rows.map((row) => row.attributes('href'))).toEqual(['/box-sets/5', '/box-sets/6'])

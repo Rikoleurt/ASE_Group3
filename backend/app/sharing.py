@@ -10,6 +10,7 @@ Levels, each including the ones before it:
 A user's level is the higher of their own share and the copy's level for everyone logged
 in. The everyone-level stops at edit: managing is only ever given to named people.
 """
+
 from typing import Literal
 
 Level = Literal["view", "comment", "edit", "manage", "owner"]

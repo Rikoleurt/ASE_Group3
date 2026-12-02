@@ -22,10 +22,23 @@ const props = defineProps({
   ghost: { type: Object, default: null }, // where a box was before a change picked in the history (#86)
   name: { type: Function, default: (sign) => sign ?? 'Box with no sign' }, // a sign's name, for screen readers
 })
-const emit = defineEmits(['select', 'begin', 'place', 'end', 'draw', 'remove', 'nudge', 'image-error'])
+const emit = defineEmits([
+  'select',
+  'begin',
+  'place',
+  'end',
+  'draw',
+  'remove',
+  'nudge',
+  'image-error',
+])
 
 const SURFACE = ref(null)
-const BADGES = computed(() => props.boxes.filter((box) => props.badges[box.id]).map((box) => ({ key: box.id, box: box.box, count: props.badges[box.id] })))
+const BADGES = computed(() =>
+  props.boxes
+    .filter((box) => props.badges[box.id])
+    .map((box) => ({ key: box.id, box: box.box, count: props.badges[box.id] })),
+)
 const DRAFT = ref(null) // the box being drawn
 const STEP = 0.002 // one arrow press: about 2 px on a 1000 px tablet
 const CORNERS = [
@@ -49,12 +62,15 @@ function describe(box) {
 }
 
 // Becoming read only mid-drag (a save started) ends the drag where it is.
-watch(() => props.readOnly, (readOnly) => {
-  if (!readOnly || !gesture) return
-  if (gesture.kind === 'draw') DRAFT.value = null
-  else emit('end')
-  gesture = null
-})
+watch(
+  () => props.readOnly,
+  (readOnly) => {
+    if (!readOnly || !gesture) return
+    if (gesture.kind === 'draw') DRAFT.value = null
+    else emit('end')
+    gesture = null
+  },
+)
 
 defineExpose({ busy: () => gesture !== null })
 
@@ -124,7 +140,12 @@ function onMove(event) {
     emit('place', gesture.id, { x: left, y: top, w: right - left, h: bottom - top })
   } else if (gesture.kind === 'draw') {
     const { from } = gesture
-    DRAFT.value = { x: Math.min(from.x, at.x), y: Math.min(from.y, at.y), w: Math.abs(at.x - from.x), h: Math.abs(at.y - from.y) }
+    DRAFT.value = {
+      x: Math.min(from.x, at.x),
+      y: Math.min(from.y, at.y),
+      w: Math.abs(at.x - from.x),
+      h: Math.abs(at.y - from.y),
+    }
   }
 }
 
@@ -132,7 +153,8 @@ function onUp() {
   if (!gesture) return
   if (gesture.kind === 'draw') {
     // A click without a drag draws nothing.
-    if (DRAFT.value && DRAFT.value.w >= MIN_SIDE * 2 && DRAFT.value.h >= MIN_SIDE * 2) emit('draw', { ...DRAFT.value })
+    if (DRAFT.value && DRAFT.value.w >= MIN_SIDE * 2 && DRAFT.value.h >= MIN_SIDE * 2)
+      emit('draw', { ...DRAFT.value })
     DRAFT.value = null
   } else {
     emit('end')
@@ -157,7 +179,12 @@ function onKey(event) {
     emit('remove', SELECTED.value.id)
     return
   }
-  const moves = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] }
+  const moves = {
+    ArrowLeft: [-STEP, 0],
+    ArrowRight: [STEP, 0],
+    ArrowUp: [0, -STEP],
+    ArrowDown: [0, STEP],
+  }
   const delta = moves[event.key]
   if (!delta) return
   event.preventDefault()
@@ -178,7 +205,11 @@ const pct = (value) => value * 100
     :class="{ drawing: mode === 'draw' && !readOnly }"
     tabindex="0"
     role="application"
-    :aria-label="readOnly ? 'Tablet with its boxes (read only)' : 'Box editor. Select a box by clicking it or from the list of boxes; then arrows move it, Shift and arrows resize it, Delete removes it.'"
+    :aria-label="
+      readOnly
+        ? 'Tablet with its boxes (read only)'
+        : 'Box editor. Select a box by clicking it or from the list of boxes; then arrows move it, Shift and arrows resize it, Delete removes it.'
+    "
     data-testid="box-editor"
     @pointerdown="startDraw"
     @pointermove="onMove"
@@ -186,15 +217,29 @@ const pct = (value) => value * 100
     @pointercancel="onUp"
     @keydown="onKey"
   >
-    <img :src="imageUrl" :alt="alt" class="block w-full rounded-lg bg-white" draggable="false" @error="emit('image-error')" />
-    <svg class="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
+    <img
+      :src="imageUrl"
+      :alt="alt"
+      class="block w-full rounded-lg bg-white"
+      draggable="false"
+      @error="emit('image-error')"
+    />
+    <svg
+      class="absolute inset-0 h-full w-full overflow-visible"
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+    >
       <rect
         v-for="box in boxes"
         :key="box.id"
         class="box"
         data-testid="edit-box"
         :data-id="box.id"
-        :class="{ selected: box.id === selectedId, changed: box.changed || box.id < 0, unnamed: !box.sign }"
+        :class="{
+          selected: box.id === selectedId,
+          changed: box.changed || box.id < 0,
+          unnamed: !box.sign,
+        }"
         :x="pct(box.box.x)"
         :y="pct(box.box.y)"
         :width="pct(box.box.w)"

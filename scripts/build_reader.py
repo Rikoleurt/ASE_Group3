@@ -33,27 +33,39 @@ from benchmark.readers import _train_bank, _yolo
 
 
 def main(argv=None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--version", default="signs-v1-tta-knn-comparer")
     parser.add_argument("--dataset", type=Path, default=DATASET_DIR)
     parser.add_argument("--out", type=Path, default=ROOT / "models")
     args = parser.parse_args(argv)
 
-    entries = yaml.safe_load((ROOT / "benchmark" / "models.yaml").read_text(encoding="utf-8"))["models"]
+    entries = yaml.safe_load((ROOT / "benchmark" / "models.yaml").read_text(encoding="utf-8"))[
+        "models"
+    ]
     entry = next((e for e in entries if e["name"] == args.version), None)
     if entry is None or entry.get("kind") != "two_stage":
         raise SystemExit(f"{args.version} is not a two_stage entry of benchmark/models.yaml")
-    config = {"version": args.version, "tta": bool(entry.get("tta")), "prior": float(entry.get("prior", 0.0))}
+    config = {
+        "version": args.version,
+        "tta": bool(entry.get("tta")),
+        "prior": float(entry.get("prior", 0.0)),
+    }
 
     knn = entry.get("knn")
     if knn:
         classifier = _yolo(str(ROOT / entry["classifier"]))
         bank = _train_bank(args.dataset, classifier, **knn)
-        np.savez_compressed(args.out / "linear_a_bank.npz", signs=bank.signs.astype(str), vectors=bank.vectors)
+        np.savez_compressed(
+            args.out / "linear_a_bank.npz", signs=bank.signs.astype(str), vectors=bank.vectors
+        )
         config["knn"] = {"bank": "linear_a_bank.npz", **knn}
         print(f"bank: {len(bank.signs)} train crops, {len(set(bank.signs.tolist()))} signs")
     elif config["prior"]:
-        raise SystemExit("the app takes the prior's counts from the neighbour bank: a prior needs knn")
+        raise SystemExit(
+            "the app takes the prior's counts from the neighbour bank: a prior needs knn"
+        )
 
     comparer = entry.get("comparer")
     if comparer:
@@ -62,7 +74,9 @@ def main(argv=None) -> None:
         config["comparer"] = {**comparer, "weights": "linear_a_comparer.pt"}
         print(f"comparer: copied {source}")
 
-    (args.out / "linear_a_reader.json").write_text(json.dumps(config, indent=1) + "\n", encoding="utf-8")
+    (args.out / "linear_a_reader.json").write_text(
+        json.dumps(config, indent=1) + "\n", encoding="utf-8"
+    )
     print(f"Written {args.out / 'linear_a_reader.json'}")
 
 

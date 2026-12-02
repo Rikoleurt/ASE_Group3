@@ -9,6 +9,7 @@ from la import reader
 
 class FakeClassifier:
     """Two classes; the probability of class 'A' is the crop's ink share, so crops change answers."""
+
     names = MappingProxyType({0: "A", 1: "B"})
 
     def __init__(self):
@@ -57,7 +58,9 @@ def test_tta_boxes_keep_the_original_first_and_vary_the_rest():
 
 def test_tta_averages_over_variants_in_one_batch():
     clf = FakeClassifier()
-    _, probs = reader.boxed_probabilities(clf, drawing(), [(20, 20, 40, 40), (55, 55, 85, 85)], tta=True)
+    _, probs = reader.boxed_probabilities(
+        clf, drawing(), [(20, 20, 40, 40), (55, 55, 85, 85)], tta=True
+    )
     assert clf.calls == 1
     assert probs.shape == (2, 2)
     assert np.allclose(probs.sum(axis=1), 1.0)
@@ -70,8 +73,13 @@ def unit(*rows):
 def bank(weight=0.5, temperature=0.05):
     # Reference crops: two of A pointing along x, one of B along y.
     vectors = unit([1, 0], [0.9, 0.1], [0, 1])
-    return reader.NeighbourBank(lambda crops: vectors[: len(crops)], np.array(["A", "A", "B"]),
-                                reader._unit(vectors), weight, temperature)
+    return reader.NeighbourBank(
+        lambda crops: vectors[: len(crops)],
+        np.array(["A", "A", "B"]),
+        reader._unit(vectors),
+        weight,
+        temperature,
+    )
 
 
 def test_scores_take_best_similarity_per_sign_and_mark_missing_signs():
@@ -82,8 +90,8 @@ def test_scores_take_best_similarity_per_sign_and_mark_missing_signs():
 
 
 def test_blend_moves_a_wrong_classifier_toward_the_neighbour_vote():
-    probs = unit([0.9, 0.1])                    # classifier says A
-    query = reader._unit(unit([0, 1]))          # looks exactly like the B reference
+    probs = unit([0.9, 0.1])  # classifier says A
+    query = reader._unit(unit([0, 1]))  # looks exactly like the B reference
     assert bank(weight=0.0).blend(["A", "B"], probs, query)[0, 0] == pytest.approx(0.9)
     blended = bank(weight=0.8).blend(["A", "B"], probs, query)
     assert blended[0, 1] > blended[0, 0]

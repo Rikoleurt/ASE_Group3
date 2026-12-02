@@ -6,10 +6,25 @@ import TopBar from '../components/TopBar.vue'
 import { forgetSession } from '../state/session'
 
 const user = (id, username, extra = {}) => ({
-  id, username, email: `${username}@ase3.com`, admin: false, reviewer: false, reviewer_from_env: false, ...extra,
+  id,
+  username,
+  email: `${username}@ase3.com`,
+  admin: false,
+  reviewer: false,
+  reviewer_from_env: false,
+  ...extra,
 })
-const USERS = [user(1, 'dev', { admin: true, reviewer: true }), user(2, 'anouk'), user(3, 'legacy', { reviewer_from_env: true })]
-const ADMIN = { user: { id: 1, username: 'dev', email: 'dev@ase3.com' }, csrf_token: 'csrf', reviewer: true, admin: true }
+const USERS = [
+  user(1, 'dev', { admin: true, reviewer: true }),
+  user(2, 'anouk'),
+  user(3, 'legacy', { reviewer_from_env: true }),
+]
+const ADMIN = {
+  user: { id: 1, username: 'dev', email: 'dev@ase3.com' },
+  csrf_token: 'csrf',
+  reviewer: true,
+  admin: true,
+}
 
 let wrapper
 
@@ -19,7 +34,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const json = (body, status = 200) => Promise.resolve({ ok: status < 400, status, json: async () => body })
+const json = (body, status = 200) =>
+  Promise.resolve({ ok: status < 400, status, json: async () => body })
 
 function stubServer(routes, session = ADMIN) {
   const fetch = vi.fn((url, options = {}) => {
@@ -32,12 +48,15 @@ function stubServer(routes, session = ADMIN) {
 }
 
 async function render(component = AdminView) {
-  const router = createRouter({ history: createMemoryHistory(), routes: [
-    { path: '/', component: { template: '<p>Home</p>' } },
-    { path: '/admin', component: AdminView },
-    { path: '/login', component: { template: '<p>Login</p>' } },
-    { path: '/:other(.*)', component: { template: '<p>Other</p>' } },
-  ] })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: { template: '<p>Home</p>' } },
+      { path: '/admin', component: AdminView },
+      { path: '/login', component: { template: '<p>Login</p>' } },
+      { path: '/:other(.*)', component: { template: '<p>Other</p>' } },
+    ],
+  })
   await router.push('/admin')
   await router.isReady()
   wrapper = mount(component, { global: { plugins: [router] } })
@@ -57,8 +76,13 @@ describe('Admin page', () => {
     expect(rows()[0].text()).toContain('(you)')
     expect(rows()[1].text()).not.toContain('(you)')
     expect(rows()[1].text()).toContain('anouk@ase3.com')
-    expect(rows().map((_, i) => [box(i, 'admin').element.checked, box(i, 'reviewer').element.checked]))
-      .toEqual([[true, true], [false, false], [false, true]])
+    expect(
+      rows().map((_, i) => [box(i, 'admin').element.checked, box(i, 'reviewer').element.checked]),
+    ).toEqual([
+      [true, true],
+      [false, false],
+      [false, true],
+    ])
   })
 
   it('locks your own admin role and reviewers named in SIGN_REVIEWERS, and says why', async () => {
@@ -68,7 +92,9 @@ describe('Admin page', () => {
     expect(box(0, 'admin').attributes('title')).toBe('You cannot remove your own admin role.')
     expect(box(0, 'reviewer').attributes('disabled')).toBeUndefined()
     expect(box(2, 'reviewer').attributes('disabled')).toBeDefined()
-    expect(box(2, 'reviewer').attributes('title')).toBe('Always a reviewer (set in the server settings).')
+    expect(box(2, 'reviewer').attributes('title')).toBe(
+      'Always a reviewer (set in the server settings).',
+    )
     expect(rows()[2].text()).toContain('Always a reviewer (set in the server settings).')
   })
 
@@ -104,7 +130,8 @@ describe('Admin page', () => {
     const fetch = stubServer({
       [`GET ${LIST}`]: () => json({ items: USERS, total: 3 }),
       'GET /api/admin/users?q=user&limit=50&offset=0': () => json({ items: many, total: 51 }),
-      'GET /api/admin/users?q=user&limit=50&offset=50': () => json({ items: [user(99, 'user50')], total: 51 }),
+      'GET /api/admin/users?q=user&limit=50&offset=50': () =>
+        json({ items: [user(99, 'user50')], total: 51 }),
     })
     await render()
     await wrapper.get('#user-search').setValue('  user ')
@@ -116,7 +143,9 @@ describe('Admin page', () => {
     await flushPromises()
     expect(rows().map((row) => row.get('th span').text())).toEqual(['user50'])
     expect(wrapper.text()).toContain('51–51 of 51')
-    expect(fetch.mock.calls.some(([url]) => url === '/api/admin/users?q=user&limit=50&offset=50')).toBe(true)
+    expect(
+      fetch.mock.calls.some(([url]) => url === '/api/admin/users?q=user&limit=50&offset=50'),
+    ).toBe(true)
   })
 
   it('tells non-admins the page is not for them', async () => {
@@ -137,8 +166,10 @@ describe('Training export', () => {
   it('downloads the corrections as JSON and as a YOLO zip', async () => {
     const fetch = stubServer({
       [`GET ${LIST}`]: () => json({ items: USERS, total: 3 }),
-      'GET /api/admin/export/corrections': () => json({ copies: [{ copy_id: 1 }], label_corrections: [] }),
-      'GET /api/admin/export/corrections.zip': () => Promise.resolve({ ok: true, status: 200, blob: async () => new Blob(['zip']) }),
+      'GET /api/admin/export/corrections': () =>
+        json({ copies: [{ copy_id: 1 }], label_corrections: [] }),
+      'GET /api/admin/export/corrections.zip': () =>
+        Promise.resolve({ ok: true, status: 200, blob: async () => new Blob(['zip']) }),
     })
     URL.createObjectURL = vi.fn(() => 'blob:export')
     URL.revokeObjectURL = vi.fn()
@@ -148,7 +179,12 @@ describe('Training export', () => {
     await flushPromises()
     await wrapper.get('[data-testid="export-zip"]').trigger('click')
     await flushPromises()
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual(expect.arrayContaining(['/api/admin/export/corrections', '/api/admin/export/corrections.zip']))
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(
+      expect.arrayContaining([
+        '/api/admin/export/corrections',
+        '/api/admin/export/corrections.zip',
+      ]),
+    )
     expect(click).toHaveBeenCalledTimes(2)
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2)
     click.mockRestore()
@@ -157,7 +193,8 @@ describe('Training export', () => {
   it('shows why an export failed', async () => {
     stubServer({
       [`GET ${LIST}`]: () => json({ items: USERS, total: 3 }),
-      'GET /api/admin/export/corrections': () => json({ detail: 'Correction storage is unavailable.' }, 503),
+      'GET /api/admin/export/corrections': () =>
+        json({ detail: 'Correction storage is unavailable.' }, 503),
     })
     await render()
     await wrapper.get('[data-testid="export-json"]').trigger('click')

@@ -30,7 +30,13 @@ const ZOOMER = ref(null)
 const HELP = ref(false) // the shortcut list (?)
 // Setting the reading order by hand (workbench, story F): lines of box ids, clicked in order.
 const ORDERING = ref(null)
-const ORDER_BADGES = computed(() => Object.fromEntries((ORDERING.value ?? []).flatMap((ids, line) => ids.map((id, seq) => [id, `${line + 1}·${seq + 1}`]))))
+const ORDER_BADGES = computed(() =>
+  Object.fromEntries(
+    (ORDERING.value ?? []).flatMap((ids, line) =>
+      ids.map((id, seq) => [id, `${line + 1}·${seq + 1}`]),
+    ),
+  ),
+)
 
 function startOrdering() {
   SELECTED_ID.value = null
@@ -52,6 +58,18 @@ function newLine() {
   if (ORDERING.value.at(-1).length) ORDERING.value = [...ORDERING.value, []]
 }
 
+// One function per two-step button: Prettier splits two-statement inline handlers onto lines
+// without semicolons (semi: false), which the Vue template compiler cannot parse.
+function useAutomaticOrder() {
+  ORDERING.value = [[]]
+  finishOrdering(true)
+}
+
+function loadLatest() {
+  set.takeNewer()
+  SELECTED_ID.value = null
+}
+
 function finishOrdering(apply) {
   if (apply) set.setOrder(ORDERING.value.filter((ids) => ids.length))
   ORDERING.value = null
@@ -60,7 +78,13 @@ function finishOrdering(apply) {
 const TABLET = computed(() => copy.value?.source.tablet ?? null)
 const { COUNTS: ACTIVITY, seen } = useGlyphActivity(TABLET)
 const positionOf = (box) => (box?.source?.kind === 'scholar' ? box.source.box_id : null)
-const BADGES = computed(() => Object.fromEntries(boxes.value.filter((box) => ACTIVITY.value[positionOf(box)]).map((box) => [box.id, ACTIVITY.value[positionOf(box)]])))
+const BADGES = computed(() =>
+  Object.fromEntries(
+    boxes.value
+      .filter((box) => ACTIVITY.value[positionOf(box)])
+      .map((box) => [box.id, ACTIVITY.value[positionOf(box)]]),
+  ),
+)
 watch(SELECTED_ID, (id) => seen(positionOf(boxes.value.find((box) => box.id === id))))
 const MODE = ref('select')
 const CATALOGUE = useCatalogue()
@@ -89,7 +113,9 @@ function showChange(change) {
   const now = boxes.value.find((box) => box.id === change.box_id)
   SELECTED_ID.value = now ? now.id : null
   const before = change.before && !change.before.deleted ? change.before.box : null
-  const moved = before && (!now || ['x', 'y', 'w', 'h'].some((key) => Math.abs(before[key] - now.box[key]) > 1e-9))
+  const moved =
+    before &&
+    (!now || ['x', 'y', 'w', 'h'].some((key) => Math.abs(before[key] - now.box[key]) > 1e-9))
   GHOST.value = moved ? before : null
 }
 
@@ -99,24 +125,43 @@ function reverted(newer) {
   if (!boxes.value.some((box) => box.id === SELECTED_ID.value)) SELECTED_ID.value = null
   NOTICE.value = 'The change was reverted.'
 }
-const LEVEL_TEXT = { view: 'can view', comment: 'can view and comment', edit: 'can edit', manage: 'can manage' }
+const LEVEL_TEXT = {
+  view: 'can view',
+  comment: 'can view and comment',
+  edit: 'can edit',
+  manage: 'can manage',
+}
 
 const SELECTED = computed(() => boxes.value.find((box) => box.id === SELECTED_ID.value) ?? null)
 // The reading's sign for each box whose sign has not changed since the last save; boxes
 // drawn or renamed since are shown grey until saved, since their role is not known yet.
 const READ = computed(() => {
   const now = new Map(boxes.value.map((box) => [box.id, box]))
-  return Object.fromEntries((copy.value?.reading.signs ?? [])
-    .filter((sign) => now.get(sign.id)?.sign === sign.sign)
-    .map((sign) => [sign.id, sign]))
+  return Object.fromEntries(
+    (copy.value?.reading.signs ?? [])
+      .filter((sign) => now.get(sign.id)?.sign === sign.sign)
+      .map((sign) => [sign.id, sign]),
+  )
 })
-const MARKERS = computed(() => new Set((copy.value?.reading.formulas ?? []).flatMap((formula) => formula.marker_ids)))
+const MARKERS = computed(
+  () => new Set((copy.value?.reading.formulas ?? []).flatMap((formula) => formula.marker_ids)),
+)
 const GLYPHS = computed(() => Object.fromEntries(CATALOGUE.value.map((sign) => [sign.sign, sign])))
-const READING = computed(() => copy.value && { ...copy.value.reading, width: copy.value.width, height: copy.value.height, trained: true })
+const READING = computed(
+  () =>
+    copy.value && {
+      ...copy.value.reading,
+      width: copy.value.width,
+      height: copy.value.height,
+      trained: true,
+    },
+)
 const ORDERED = computed(() => {
   // The box list follows reading order; boxes not read yet (new since the save) come last.
   const order = new Map((copy.value?.reading.signs ?? []).map((sign, index) => [sign.id, index]))
-  return [...boxes.value].sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9) || a.id - b.id)
+  return [...boxes.value].sort(
+    (a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9) || a.id - b.id,
+  )
 })
 
 // How an edition names one of the versions it was merged from.
@@ -128,8 +173,8 @@ function mergedName(source) {
 }
 
 // "No sign yet" in lists and headings; HistoryPanel and the screen-reader labels use it too.
-const signName = (sign) => (sign ? GLYPHS.value[sign]?.name ?? sign : 'No sign yet')
-const glyphOf = (sign) => (sign ? GLYPHS.value[sign]?.glyph ?? '' : '')
+const signName = (sign) => (sign ? (GLYPHS.value[sign]?.name ?? sign) : 'No sign yet')
+const glyphOf = (sign) => (sign ? (GLYPHS.value[sign]?.glyph ?? '') : '')
 
 let loadId = 0
 async function load() {
@@ -144,7 +189,8 @@ async function load() {
   try {
     await set.load(route.params.id)
   } catch (failed) {
-    if (mine === loadId && failed.status === 401) await router.push({ path: '/login', query: { redirect: route.fullPath } })
+    if (mine === loadId && failed.status === 401)
+      await router.push({ path: '/login', query: { redirect: route.fullPath } })
   }
 }
 
@@ -193,7 +239,7 @@ function shortcut(event) {
     HELP.value = false
     return true
   }
-  const zoom = { '+': 'zoomIn', '=': 'zoomIn', '-': 'zoomOut', '0': 'fit' }[key]
+  const zoom = { '+': 'zoomIn', '=': 'zoomIn', '-': 'zoomOut', 0: 'fit' }[key]
   if (zoom) {
     ZOOMER.value?.[zoom]()
     return true
@@ -204,7 +250,10 @@ function shortcut(event) {
     if (!order.length) return true
     const at = order.findIndex((box) => box.id === SELECTED_ID.value)
     const step = lower === 'n' ? 1 : -1
-    SELECTED_ID.value = order[at < 0 ? (step > 0 ? 0 : order.length - 1) : (at + step + order.length) % order.length].id
+    SELECTED_ID.value =
+      order[
+        at < 0 ? (step > 0 ? 0 : order.length - 1) : (at + step + order.length) % order.length
+      ].id
     return true
   }
   if (!CAN_EDIT.value) return false
@@ -222,7 +271,9 @@ function shortcut(event) {
 function onKey(event) {
   // Typing in a text field is not a shortcut; a focused checkbox, radio or slider does not count.
   const target = event.target
-  const typing = ['TEXTAREA', 'SELECT'].includes(target?.tagName) || target?.isContentEditable ||
+  const typing =
+    ['TEXTAREA', 'SELECT'].includes(target?.tagName) ||
+    target?.isContentEditable ||
     (target?.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'button'].includes(target.type))
   // Shortcuts wait for a drag, a save or an undo to finish (#98).
   if (typing || LOCKED.value || EDITOR.value?.busy()) return
@@ -235,9 +286,12 @@ function onKey(event) {
     // U: uncertain reading on or off; W: a word ends after this sign (workbench, story F).
     event.preventDefault()
     const marks = marksOf(SELECTED.value)
-    set.setMarks(SELECTED.value.id, event.key.toLowerCase() === 'u'
-      ? { certainty: marks.certainty === 'uncertain' ? 'certain' : 'uncertain' }
-      : { word_end: !marks.word_end })
+    set.setMarks(
+      SELECTED.value.id,
+      event.key.toLowerCase() === 'u'
+        ? { certainty: marks.certainty === 'uncertain' ? 'certain' : 'uncertain' }
+        : { word_end: !marks.word_end },
+    )
     return
   }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
@@ -255,7 +309,8 @@ function warnBeforeClosing(event) {
   event.returnValue = ''
 }
 
-const leave = () => !dirty.value || window.confirm('You have unsaved changes. Leave without saving?')
+const leave = () =>
+  !dirty.value || window.confirm('You have unsaved changes. Leave without saving?')
 onBeforeRouteLeave(leave)
 onBeforeRouteUpdate(leave) // another copy at the same page
 onMounted(() => {
@@ -275,20 +330,46 @@ watch(() => route.params.id, load, { immediate: true })
       v-if="copy?.source.analysis_id && copy.permission === 'owner'"
       :to="`/profile/history/${copy.source.analysis_id}`"
       class="underline"
-    >← Saved analysis</RouterLink>
-    <RouterLink v-else-if="copy?.source.analysis_id" to="/shared" class="underline">← Shared with me</RouterLink>
-    <RouterLink v-else-if="copy?.source.tablet" :to="`/tablets/${copy.source.tablet}`" class="underline">← {{ copy.source.tablet.replaceAll('-', ' ') }}</RouterLink>
+      >← Saved analysis</RouterLink
+    >
+    <RouterLink v-else-if="copy?.source.analysis_id" to="/shared" class="underline"
+      >← Shared with me</RouterLink
+    >
+    <RouterLink
+      v-else-if="copy?.source.tablet"
+      :to="`/tablets/${copy.source.tablet}`"
+      class="underline"
+      >← {{ copy.source.tablet.replaceAll('-', ' ') }}</RouterLink
+    >
     <div class="mt-4 flex flex-wrap items-center gap-4">
-      <h1 class="text-3xl font-bold">{{ copy && !CAN_EDIT ? 'Corrected boxes' : 'Correct the boxes' }}</h1>
-      <button v-if="CAN_SHARE" type="button" class="cursor-pointer rounded border border-ink/30 px-4 py-1.5 hover:bg-ink/5" :aria-expanded="SHARING" data-testid="share" @click="SHARING = !SHARING">
-        Share<template v-if="copy.everyone !== 'none'"> · everyone logged in can {{ EVERYONE_TEXT[copy.everyone] }}</template>
+      <h1 class="text-3xl font-bold">
+        {{ copy && !CAN_EDIT ? 'Corrected boxes' : 'Correct the boxes' }}
+      </h1>
+      <button
+        v-if="CAN_SHARE"
+        type="button"
+        class="cursor-pointer rounded border border-ink/30 px-4 py-1.5 hover:bg-ink/5"
+        :aria-expanded="SHARING"
+        data-testid="share"
+        @click="SHARING = !SHARING"
+      >
+        Share<template v-if="copy.everyone !== 'none'">
+          · everyone logged in can {{ EVERYONE_TEXT[copy.everyone] }}</template
+        >
       </button>
     </div>
     <p v-if="copy" class="mt-1 text-ink/80" data-testid="copy-owner">
       {{ copy.source.filename || copy.source.tablet.replaceAll('-', ' ') }} ·
       <template v-if="copy.title">“{{ copy.title }}” · </template>
-      <template v-if="copy.permission === 'owner'">your {{ copy.kind === 'edition' ? 'edition' : 'corrected copy' }}</template>
-      <template v-else>{{ copy.owner }}'s {{ copy.kind === 'edition' ? 'edition' : 'corrected copy' }}, shared with you: you {{ LEVEL_TEXT[copy.permission] }}</template><template v-if="copy.source.tablet && copy.kind !== 'edition'">, started from the {{ copy.start === 'scholar' ? "scholars'" : "model's" }} boxes</template>
+      <template v-if="copy.permission === 'owner'"
+        >your {{ copy.kind === 'edition' ? 'edition' : 'corrected copy' }}</template
+      >
+      <template v-else
+        >{{ copy.owner }}'s {{ copy.kind === 'edition' ? 'edition' : 'corrected copy' }}, shared
+        with you: you {{ LEVEL_TEXT[copy.permission] }}</template
+      ><template v-if="copy.source.tablet && copy.kind !== 'edition'"
+        >, started from the {{ copy.start === 'scholar' ? "scholars'" : "model's" }} boxes</template
+      >
     </p>
     <ReleasePanel
       v-if="copy?.kind === 'edition' && copy.source.tablet"
@@ -299,11 +380,24 @@ watch(() => route.params.id, load, { immediate: true })
       class="mt-4 max-w-xl"
       @released="copy.everyone = copy.everyone === 'none' ? 'view' : copy.everyone"
     />
-    <p v-if="copy?.kind === 'edition' && copy.merged_from.length" class="mt-1 text-sm text-ink/80" data-testid="merged-from">
+    <p
+      v-if="copy?.kind === 'edition' && copy.merged_from.length"
+      class="mt-1 text-sm text-ink/80"
+      data-testid="merged-from"
+    >
       Merged from {{ copy.merged_from.map(mergedName).join(', ') }}.
-      <template v-if="copy.contributors.length">Contributors: {{ copy.contributors.join(', ') }}.</template>
+      <template v-if="copy.contributors.length"
+        >Contributors: {{ copy.contributors.join(', ') }}.</template
+      >
     </p>
-    <ShareDialog v-if="SHARING && copy" :set-id="copy.id" :is-owner="copy.permission === 'owner'" class="mt-4 max-w-xl" @close="SHARING = false" @changed="copy.everyone = $event.everyone" />
+    <ShareDialog
+      v-if="SHARING && copy"
+      :set-id="copy.id"
+      :is-owner="copy.permission === 'owner'"
+      class="mt-4 max-w-xl"
+      @close="SHARING = false"
+      @changed="copy.everyone = $event.everyone"
+    />
 
     <p v-if="loading" role="status" class="mt-6">Loading…</p>
     <p v-else-if="error && !copy" role="alert" class="mt-6">{{ error }}</p>
@@ -311,9 +405,17 @@ watch(() => route.params.id, load, { immediate: true })
     <div v-if="copy" class="mt-6 flex flex-col gap-8 lg:flex-row">
       <section class="lg:w-3/5" aria-label="Tablet">
         <ShortcutHelp v-if="HELP" @close="HELP = false" />
-        <div v-if="CAN_EDIT" class="mb-3 flex flex-wrap items-center gap-2" role="toolbar" aria-label="Editing tools">
+        <div
+          v-if="CAN_EDIT"
+          class="mb-3 flex flex-wrap items-center gap-2"
+          role="toolbar"
+          aria-label="Editing tools"
+        >
           <button
-            v-for="option in [{ value: 'select', label: 'Select and move' }, { value: 'draw', label: 'Draw a box' }]"
+            v-for="option in [
+              { value: 'select', label: 'Select and move' },
+              { value: 'draw', label: 'Draw a box' },
+            ]"
             :key="option.value"
             type="button"
             class="cursor-pointer rounded px-3 py-1.5 text-sm hover:bg-bar"
@@ -322,7 +424,9 @@ watch(() => route.params.id, load, { immediate: true })
             :disabled="LOCKED"
             :data-testid="`mode-${option.value}`"
             @click="MODE = option.value"
-          >{{ option.label }}</button>
+          >
+            {{ option.label }}
+          </button>
           <button
             type="button"
             class="cursor-pointer rounded px-3 py-1.5 text-sm hover:bg-bar"
@@ -331,97 +435,249 @@ watch(() => route.params.id, load, { immediate: true })
             :disabled="LOCKED"
             data-testid="mode-order"
             @click="ORDERING ? finishOrdering(false) : startOrdering()"
-          >Reading order</button>
-          <button type="button" class="cursor-pointer rounded px-2 py-1.5 text-sm hover:bg-bar" title="Keyboard shortcuts (?)" data-testid="shortcuts" @click="HELP = true">?</button>
-          <button type="button" class="cursor-pointer rounded px-3 py-1.5 text-sm hover:bg-bar disabled:opacity-50" :disabled="!history.length || LOCKED" :title="history.length ? 'Undo your last unsaved edit (Ctrl+Z)' : 'Nothing to undo'" data-testid="undo" @click="set.undo()">Undo last edit</button>
-          <span class="ml-auto text-sm" :class="dirty ? 'font-semibold' : 'text-ink/80'" role="status" data-testid="save-state">
-            {{ dirty ? `${changes.length} unsaved change${changes.length === 1 ? '' : 's'}` : 'All changes saved' }}
+          >
+            Reading order
+          </button>
+          <button
+            type="button"
+            class="cursor-pointer rounded px-2 py-1.5 text-sm hover:bg-bar"
+            title="Keyboard shortcuts (?)"
+            data-testid="shortcuts"
+            @click="HELP = true"
+          >
+            ?
+          </button>
+          <button
+            type="button"
+            class="cursor-pointer rounded px-3 py-1.5 text-sm hover:bg-bar disabled:opacity-50"
+            :disabled="!history.length || LOCKED"
+            :title="history.length ? 'Undo your last unsaved edit (Ctrl+Z)' : 'Nothing to undo'"
+            data-testid="undo"
+            @click="set.undo()"
+          >
+            Undo last edit
+          </button>
+          <span
+            class="ml-auto text-sm"
+            :class="dirty ? 'font-semibold' : 'text-ink/80'"
+            role="status"
+            data-testid="save-state"
+          >
+            {{
+              dirty
+                ? `${changes.length} unsaved change${changes.length === 1 ? '' : 's'}`
+                : 'All changes saved'
+            }}
           </span>
-          <button type="button" class="cursor-pointer rounded border border-ink/30 px-3 py-1.5 text-sm hover:bg-ink/5 disabled:opacity-50" :disabled="!dirty || saving" data-testid="discard" @click="discard">Discard</button>
-          <button type="button" class="cursor-pointer rounded bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50" :disabled="!dirty || saving" data-testid="save" title="Ctrl+S" @click="save">
+          <button
+            type="button"
+            class="cursor-pointer rounded border border-ink/30 px-3 py-1.5 text-sm hover:bg-ink/5 disabled:opacity-50"
+            :disabled="!dirty || saving"
+            data-testid="discard"
+            @click="discard"
+          >
+            Discard
+          </button>
+          <button
+            type="button"
+            class="cursor-pointer rounded bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50"
+            :disabled="!dirty || saving"
+            data-testid="save"
+            title="Ctrl+S"
+            @click="save"
+          >
             {{ saving ? 'Saving…' : 'Save' }}
           </button>
         </div>
 
-        <div v-if="ORDERING" class="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-card p-2 text-sm" role="status" data-testid="ordering">
-          <span>Click the boxes in reading order: line {{ ORDERING.length }}, sign {{ ORDERING.at(-1).length + 1 }}.</span>
-          <button type="button" class="cursor-pointer rounded border border-ink/30 px-2 py-0.5 hover:bg-bar" data-testid="order-new-line" @click="newLine">New line</button>
-          <button type="button" class="cursor-pointer rounded bg-bar px-2 py-0.5 font-semibold" data-testid="order-done" @click="finishOrdering(true)">Done</button>
-          <button type="button" class="cursor-pointer underline" data-testid="order-automatic" @click="ORDERING = [[]]; finishOrdering(true)">Use the automatic order</button>
-          <button type="button" class="cursor-pointer underline" @click="finishOrdering(false)">Cancel</button>
+        <div
+          v-if="ORDERING"
+          class="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-card p-2 text-sm"
+          role="status"
+          data-testid="ordering"
+        >
+          <span
+            >Click the boxes in reading order: line {{ ORDERING.length }}, sign
+            {{ ORDERING.at(-1).length + 1 }}.</span
+          >
+          <button
+            type="button"
+            class="cursor-pointer rounded border border-ink/30 px-2 py-0.5 hover:bg-bar"
+            data-testid="order-new-line"
+            @click="newLine"
+          >
+            New line
+          </button>
+          <button
+            type="button"
+            class="cursor-pointer rounded bg-bar px-2 py-0.5 font-semibold"
+            data-testid="order-done"
+            @click="finishOrdering(true)"
+          >
+            Done
+          </button>
+          <button
+            type="button"
+            class="cursor-pointer underline"
+            data-testid="order-automatic"
+            @click="useAutomaticOrder"
+          >
+            Use the automatic order
+          </button>
+          <button type="button" class="cursor-pointer underline" @click="finishOrdering(false)">
+            Cancel
+          </button>
         </div>
-        <p v-if="IMAGE_MISSING" role="alert" class="rounded-lg bg-card p-4">The tablet image could not be loaded.</p>
+        <p v-if="IMAGE_MISSING" role="alert" class="rounded-lg bg-card p-4">
+          The tablet image could not be loaded.
+        </p>
         <ZoomFrame v-else ref="ZOOMER">
-        <BoxEditor
-          ref="EDITOR"
-          :badges="ORDERING ? ORDER_BADGES : BADGES"
-          :image-url="`/api${copy.image_url}`"
-          :alt="copy.source.filename || 'Tablet'"
-          :boxes="boxes"
-          :roles="READ"
-          :markers="MARKERS"
-          :selected-id="SELECTED_ID"
-          :mode="MODE"
-          :read-only="LOCKED"
-          :ghost="GHOST"
-          :name="signName"
-          @select="chooseBox"
-          @begin="set.beginGesture()"
-          @place="set.place"
-          @end="set.endGesture()"
-          @draw="draw"
-          @remove="remove"
-          @nudge="set.setBox"
-          @image-error="IMAGE_MISSING = true"
-        />
+          <BoxEditor
+            ref="EDITOR"
+            :badges="ORDERING ? ORDER_BADGES : BADGES"
+            :image-url="`/api${copy.image_url}`"
+            :alt="copy.source.filename || 'Tablet'"
+            :boxes="boxes"
+            :roles="READ"
+            :markers="MARKERS"
+            :selected-id="SELECTED_ID"
+            :mode="MODE"
+            :read-only="LOCKED"
+            :ghost="GHOST"
+            :name="signName"
+            @select="chooseBox"
+            @begin="set.beginGesture()"
+            @place="set.place"
+            @end="set.endGesture()"
+            @draw="draw"
+            @remove="remove"
+            @nudge="set.setBox"
+            @image-error="IMAGE_MISSING = true"
+          />
         </ZoomFrame>
         <p v-if="!CAN_EDIT" class="mt-2 text-sm text-ink/80" data-testid="read-only">
           You can look at these boxes but not change them. Click a box to see its sign.
         </p>
         <p v-else class="mt-2 text-sm text-ink/80">
-          Drag a box to move it and its corners to resize it. In <em>Draw a box</em> mode, drag on the tablet.
-          Dashed boxes differ from where this copy started; boxes you drew or renamed stay grey until you save.
-          Arrow keys move the selected box, Shift with arrows resizes it, Delete removes it, Ctrl+Z undoes your last edit.
+          Drag a box to move it and its corners to resize it. In <em>Draw a box</em> mode, drag on
+          the tablet. Dashed boxes differ from where this copy started; boxes you drew or renamed
+          stay grey until you save. Arrow keys move the selected box, Shift with arrows resizes it,
+          Delete removes it, Ctrl+Z undoes your last edit.
         </p>
       </section>
 
       <aside class="flex flex-col gap-6 lg:flex-1">
-        <div v-if="conflict" role="alert" class="rounded-2xl border border-confidence-low p-4" data-testid="conflict">
+        <div
+          v-if="conflict"
+          role="alert"
+          class="rounded-2xl border border-confidence-low p-4"
+          data-testid="conflict"
+        >
           <p>{{ error }}</p>
-          <button type="button" class="mt-2 cursor-pointer underline" @click="set.takeNewer(); SELECTED_ID = null">Load the latest saved version (your unsaved changes will be lost)</button>
+          <button type="button" class="mt-2 cursor-pointer underline" @click="loadLatest">
+            Load the latest saved version (your unsaved changes will be lost)
+          </button>
         </div>
         <p v-else-if="error" role="alert" class="text-confidence-low">{{ error }}</p>
-        <p v-if="NOTICE && !dirty" role="status" class="rounded-lg bg-accent/10 p-3">{{ NOTICE }}</p>
+        <p v-if="NOTICE && !dirty" role="status" class="rounded-lg bg-accent/10 p-3">
+          {{ NOTICE }}
+        </p>
 
-        <section class="rounded-3xl bg-card p-5" aria-labelledby="selected-h" data-testid="selected-panel">
+        <section
+          class="rounded-3xl bg-card p-5"
+          aria-labelledby="selected-h"
+          data-testid="selected-panel"
+        >
           <h2 id="selected-h" class="text-xl font-bold">Selected box</h2>
-          <p v-if="!SELECTED" class="mt-2 text-ink/80">Click a box on the tablet, or one in the list below.</p>
+          <p v-if="!SELECTED" class="mt-2 text-ink/80">
+            Click a box on the tablet, or one in the list below.
+          </p>
           <template v-else>
             <p class="mt-2 text-lg">
-              <SignPreview v-if="SELECTED.sign" :sign="SELECTED.sign" :glyph="glyphOf(SELECTED.sign)" :preview-url="GLYPHS[SELECTED.sign]?.preview_url ?? null" :size="48" class="mr-2 align-middle" />
-              <span class="linear-a mr-2 text-3xl" aria-hidden="true">{{ glyphOf(SELECTED.sign) }}</span>
-              <span class="font-semibold" data-testid="selected-sign">{{ signName(SELECTED.sign) }}</span>
+              <SignPreview
+                v-if="SELECTED.sign"
+                :sign="SELECTED.sign"
+                :glyph="glyphOf(SELECTED.sign)"
+                :preview-url="GLYPHS[SELECTED.sign]?.preview_url ?? null"
+                :size="48"
+                class="mr-2 align-middle"
+              />
+              <span class="linear-a mr-2 text-3xl" aria-hidden="true">{{
+                glyphOf(SELECTED.sign)
+              }}</span>
+              <span class="font-semibold" data-testid="selected-sign">{{
+                signName(SELECTED.sign)
+              }}</span>
             </p>
-            <p v-if="SELECTED.model_sign && SELECTED.model_sign !== SELECTED.sign" class="text-sm text-ink/80">
-              The model read {{ signName(SELECTED.model_sign) }}<template v-if="SELECTED.model_confidence"> ({{ Math.round(SELECTED.model_confidence) }}%)</template>.
+            <p
+              v-if="SELECTED.model_sign && SELECTED.model_sign !== SELECTED.sign"
+              class="text-sm text-ink/80"
+            >
+              The model read {{ signName(SELECTED.model_sign)
+              }}<template v-if="SELECTED.model_confidence">
+                ({{ Math.round(SELECTED.model_confidence) }}%)</template
+              >.
             </p>
-            <p v-else-if="SELECTED.origin === 'user' || SELECTED.id < 0" class="text-sm text-ink/80">Drawn by hand.</p>
-            <p v-if="copy.kind === 'edition' && (SELECTED.source?.kind === 'scholar' || SELECTED.source?.kind === 'model')" class="text-sm text-ink/80" data-testid="box-source">
+            <p
+              v-else-if="SELECTED.origin === 'user' || SELECTED.id < 0"
+              class="text-sm text-ink/80"
+            >
+              Drawn by hand.
+            </p>
+            <p
+              v-if="
+                copy.kind === 'edition' &&
+                (SELECTED.source?.kind === 'scholar' || SELECTED.source?.kind === 'model')
+              "
+              class="text-sm text-ink/80"
+              data-testid="box-source"
+            >
               From the {{ SELECTED.source.kind === 'scholar' ? "scholars'" : "model's" }} boxes.
             </p>
-            <p v-else-if="SELECTED.source?.kind === 'copy'" class="text-sm text-ink/80" data-testid="box-source">
-              From {{ SELECTED.source.author ?? 'a' }}'s copy<template v-if="SELECTED.source.version != null"> (version {{ SELECTED.source.version }})</template>.
+            <p
+              v-else-if="SELECTED.source?.kind === 'copy'"
+              class="text-sm text-ink/80"
+              data-testid="box-source"
+            >
+              From {{ SELECTED.source.author ?? 'a' }}'s copy<template
+                v-if="SELECTED.source.version != null"
+              >
+                (version {{ SELECTED.source.version }})</template
+              >.
             </p>
 
             <template v-if="CAN_EDIT">
-            <SignPicker :selected="SELECTED.sign" :candidates="SELECTED.candidates ?? []" @pick="pick" />
+              <SignPicker
+                :selected="SELECTED.sign"
+                :candidates="SELECTED.candidates ?? []"
+                @pick="pick"
+              />
 
-            <div class="mt-4 flex flex-wrap gap-3">
-              <button v-if="SELECTED.sign" type="button" class="cursor-pointer text-sm underline" data-testid="clear-sign" @click="pick(null)">Clear the sign</button>
-              <button type="button" class="cursor-pointer text-sm text-confidence-low underline" data-testid="delete-box" @click="remove(SELECTED.id)">Delete this box</button>
-            </div>
+              <div class="mt-4 flex flex-wrap gap-3">
+                <button
+                  v-if="SELECTED.sign"
+                  type="button"
+                  class="cursor-pointer text-sm underline"
+                  data-testid="clear-sign"
+                  @click="pick(null)"
+                >
+                  Clear the sign
+                </button>
+                <button
+                  type="button"
+                  class="cursor-pointer text-sm text-confidence-low underline"
+                  data-testid="delete-box"
+                  @click="remove(SELECTED.id)"
+                >
+                  Delete this box
+                </button>
+              </div>
             </template>
-            <MarksPanel :box="SELECTED" :disabled="!CAN_EDIT || LOCKED" @update="(marks) => set.setMarks(SELECTED.id, marks)" />
+            <MarksPanel
+              :box="SELECTED"
+              :disabled="!CAN_EDIT || LOCKED"
+              @update="(marks) => set.setMarks(SELECTED.id, marks)"
+            />
             <DiscussionLinks
               v-if="copy.source.tablet && positionOf(SELECTED) != null"
               :target="`glyph:${copy.source.tablet}:${positionOf(SELECTED)}`"
@@ -453,7 +709,9 @@ watch(() => route.params.id, load, { immediate: true })
         <BoxComments
           :set-id="copy.id"
           :box-id="SELECTED_ID"
-          :box-name="SELECTED ? (SELECTED.sign ? signName(SELECTED.sign) : 'this box with no sign') : ''"
+          :box-name="
+            SELECTED ? (SELECTED.sign ? signName(SELECTED.sign) : 'this box with no sign') : ''
+          "
           :can-comment="CAN_COMMENT"
         />
         <HistoryPanel
@@ -473,11 +731,16 @@ watch(() => route.params.id, load, { immediate: true })
 
     <section v-if="copy" class="mt-10" aria-labelledby="reading-h">
       <h2 id="reading-h" class="text-2xl font-bold">Reading of the saved boxes</h2>
-      <p class="mt-1 text-ink/80">{{ dirty ? 'Save to update the reading with your latest changes.' : copy.reading.summary }}</p>
-      <p class="mt-2"><span class="text-ink/80">Transliteration:</span> {{ copy.reading.symbol_interpretation }}</p>
+      <p class="mt-1 text-ink/80">
+        {{ dirty ? 'Save to update the reading with your latest changes.' : copy.reading.summary }}
+      </p>
+      <p class="mt-2">
+        <span class="text-ink/80">Transliteration:</span> {{ copy.reading.symbol_interpretation }}
+      </p>
       <FractionCheck :analysis="READING" class="mt-6" />
       <p v-if="CAN_EDIT" class="mt-8 text-sm text-ink/80" data-testid="training-note">
-        Corrected boxes may be used to train the sign reader. Admins export them with an account number, not a name.
+        Corrected boxes may be used to train the sign reader. Admins export them with an account
+        number, not a name.
       </p>
     </section>
   </main>

@@ -3,7 +3,8 @@
 export const pct = (x, digits = 1) => (x == null ? '—' : `${(x * 100).toFixed(digits)}%`)
 
 /** Can the version name signs on the boxes it finds? A plain detector (kind "generic") cannot, so its read rate is meaningless. */
-export const readsEndToEnd = (v) => !!v?.stages?.detection && (!!v.stages.identification || v.kind === 'one_stage')
+export const readsEndToEnd = (v) =>
+  !!v?.stages?.detection && (!!v.stages.identification || v.kind === 'one_stage')
 export const identifiesSigns = (v) => !!v?.stages?.identification
 
 /** What the per-sign and per-tablet grids can show: 'id', 'e2e', or null (nothing measured). */
@@ -14,8 +15,15 @@ export function gridMode(v) {
 
 /** The score a version is ranked by: signs read end to end, else signs named on true boxes (a separate tier). */
 export function headline(entry) {
-  if (entry?.read_top1 != null && readsEndToEnd(entry)) return { key: 'read_top1', value: entry.read_top1, label: 'signs read correctly', fallback: false }
-  if (entry?.id_top1 != null) return { key: 'id_top1', value: entry.id_top1, label: 'signs named correctly', fallback: true }
+  if (entry?.read_top1 != null && readsEndToEnd(entry))
+    return {
+      key: 'read_top1',
+      value: entry.read_top1,
+      label: 'signs read correctly',
+      fallback: false,
+    }
+  if (entry?.id_top1 != null)
+    return { key: 'id_top1', value: entry.id_top1, label: 'signs named correctly', fallback: true }
   return { key: null, value: null, label: 'no score', fallback: true }
 }
 
@@ -24,10 +32,19 @@ export function rankVersions(versions) {
   const tiers = { endToEnd: [], idOnly: [], unscored: [] }
   versions.forEach((entry, index) => {
     const h = headline(entry)
-    ;(h.value == null ? tiers.unscored : h.fallback ? tiers.idOnly : tiers.endToEnd).push({ entry, index, score: h.value ?? 0 })
+    ;(h.value == null ? tiers.unscored : h.fallback ? tiers.idOnly : tiers.endToEnd).push({
+      entry,
+      index,
+      score: h.value ?? 0,
+    })
   })
-  const sort = (list) => list.sort((a, b) => a.score - b.score || a.index - b.index).map((item) => item.entry)
-  return { endToEnd: sort(tiers.endToEnd), idOnly: sort(tiers.idOnly), unscored: sort(tiers.unscored) }
+  const sort = (list) =>
+    list.sort((a, b) => a.score - b.score || a.index - b.index).map((item) => item.entry)
+  return {
+    endToEnd: sort(tiers.endToEnd),
+    idOnly: sort(tiers.idOnly),
+    unscored: sort(tiers.unscored),
+  }
 }
 
 /** The playback order: only versions scored end to end, worst to best. True-box-only and unscored versions stay selectable but are not played. */
@@ -51,8 +68,20 @@ export function signAccuracy(sign, mode) {
 }
 
 export function tabletRate(tablet, mode) {
-  if (mode === 'id') return { n: tablet.identified, correct: tablet.id_correct, rate: tablet.identified ? tablet.id_correct / tablet.identified : null, what: 'named correctly' }
-  if (mode === 'e2e') return { n: tablet.named, correct: tablet.read_top1, rate: tablet.named ? tablet.read_top1 / tablet.named : null, what: 'read correctly' }
+  if (mode === 'id')
+    return {
+      n: tablet.identified,
+      correct: tablet.id_correct,
+      rate: tablet.identified ? tablet.id_correct / tablet.identified : null,
+      what: 'named correctly',
+    }
+  if (mode === 'e2e')
+    return {
+      n: tablet.named,
+      correct: tablet.read_top1,
+      rate: tablet.named ? tablet.read_top1 / tablet.named : null,
+      what: 'read correctly',
+    }
   return { n: 0, correct: 0, rate: null, what: 'not measured' }
 }
 
@@ -70,8 +99,15 @@ export const BAR_FILL = 'rgb(47, 120, 179)'
 // Groups too small to compare (see ColumnBars minCount): a neutral grey, no hue.
 export const FEW_FILL = '#a8a29e'
 
-const TEXT_CHOICES = [[77, 42, 0], [255, 255, 255], [0, 0, 0]]
-const channel = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }
+const TEXT_CHOICES = [
+  [77, 42, 0],
+  [255, 255, 255],
+  [0, 0, 0],
+]
+const channel = (v) => {
+  const c = v / 255
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+}
 const luminance = ([r, g, b]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
 /** WCAG contrast ratio of two [r, g, b] colours. */
 export function contrast(a, b) {
@@ -99,8 +135,18 @@ export function accuracyColor(rate) {
 }
 
 export const BUCKET_ORDER = ['unseen', '1', '2-4', '5+']
-export const BUCKET_LABELS = { unseen: 'Never seen in training', 1: '1 training example', '2-4': '2–4 examples', '5+': '5 or more examples' }
-export const BUCKET_SHORT = { unseen: 'Never seen', 1: '1 example', '2-4': '2–4 examples', '5+': '5+ examples' }
+export const BUCKET_LABELS = {
+  unseen: 'Never seen in training',
+  1: '1 training example',
+  '2-4': '2–4 examples',
+  '5+': '5 or more examples',
+}
+export const BUCKET_SHORT = {
+  unseen: 'Never seen',
+  1: '1 example',
+  '2-4': '2–4 examples',
+  '5+': '5+ examples',
+}
 
 export function naturalSignCompare(a, b) {
   return a.localeCompare(b, 'en', { numeric: true })
@@ -110,22 +156,51 @@ export function sortSigns(rows, how) {
   const out = [...rows]
   if (how === 'sign') return out.sort((a, b) => naturalSignCompare(a.sign, b.sign))
   if (how === 'accuracy') {
-    return out.sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1) || b.n - a.n || naturalSignCompare(a.sign, b.sign))
+    return out.sort(
+      (a, b) => (b.rate ?? -1) - (a.rate ?? -1) || b.n - a.n || naturalSignCompare(a.sign, b.sign),
+    )
   }
   return out.sort((a, b) => b.n - a.n || naturalSignCompare(a.sign, b.sign))
 }
 
 export const HEADLINE_TILES = [
-  { key: 'read_top1', short: 'Read', title: 'Signs read correctly', hint: 'found and named correctly, end to end', needs: 'detection and identification' },
-  { key: 'id_top1', short: 'Named', title: 'Named correctly on true boxes', hint: 'given the right box, is the sign right', needs: 'identification' },
-  { key: 'recall', short: 'Found', title: 'Signs found', hint: 'detection recall', needs: 'detection' },
-  { key: 'id_ece', short: 'Calib. error', title: 'Calibration error', hint: 'lower is better; confidence vs how often right', needs: 'identification' },
+  {
+    key: 'read_top1',
+    short: 'Read',
+    title: 'Signs read correctly',
+    hint: 'found and named correctly, end to end',
+    needs: 'detection and identification',
+  },
+  {
+    key: 'id_top1',
+    short: 'Named',
+    title: 'Named correctly on true boxes',
+    hint: 'given the right box, is the sign right',
+    needs: 'identification',
+  },
+  {
+    key: 'recall',
+    short: 'Found',
+    title: 'Signs found',
+    hint: 'detection recall',
+    needs: 'detection',
+  },
+  {
+    key: 'id_ece',
+    short: 'Calib. error',
+    title: 'Calibration error',
+    hint: 'lower is better; confidence vs how often right',
+    needs: 'identification',
+  },
 ]
 
 export function missingNote(tile, stages) {
   const d = stages?.detection
   const i = stages?.identification
-  if (tile.key === 'read_top1') return d && i ? 'not measured' : `needs a reader that finds and names signs; this version only ${d ? 'finds signs' : 'names signs on given boxes'}`
+  if (tile.key === 'read_top1')
+    return d && i
+      ? 'not measured'
+      : `needs a reader that finds and names signs; this version only ${d ? 'finds signs' : 'names signs on given boxes'}`
   if (tile.key === 'recall') return 'this version does not detect signs'
   return 'this version does not identify signs'
 }

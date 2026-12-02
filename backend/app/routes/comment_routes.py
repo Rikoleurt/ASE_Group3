@@ -3,6 +3,7 @@
 Anyone who can see the copy reads them; Comment access or higher writes them. An author can
 delete their own comment, and the owner and managers can delete any (to moderate).
 """
+
 from datetime import timezone
 from typing import Annotated
 
@@ -46,15 +47,27 @@ class Comment(BaseModel):
 
 
 def _comment(row: dict, user_id: int, moderator: bool) -> Comment:
-    return Comment(id=row["id"], box_id=row["box_id"], author=Author(id=row["author_id"], username=row["username"]),
-                   body=row["body"], created_at=row["created_at"].replace(tzinfo=timezone.utc).isoformat().replace("+00:00", "Z"),
-                   can_delete=moderator or row["author_id"] == user_id)
+    return Comment(
+        id=row["id"],
+        box_id=row["box_id"],
+        author=Author(id=row["author_id"], username=row["username"]),
+        body=row["body"],
+        created_at=row["created_at"]
+        .replace(tzinfo=timezone.utc)
+        .isoformat()
+        .replace("+00:00", "Z"),
+        can_delete=moderator or row["author_id"] == user_id,
+    )
 
 
 @router.get("/box-sets/{set_id}/comments", response_model=list[Comment], responses=ERRORS)
-def list_comments(set_id: Identifier, user: CurrentUser, controller: Controller,
-                  box_id: Annotated[int | None, Query(gt=0, le=2**64 - 1)] = None,
-                  limit: Annotated[int, Query(ge=1, le=500)] = 500) -> list[Comment]:
+def list_comments(
+    set_id: Identifier,
+    user: CurrentUser,
+    controller: Controller,
+    box_id: Annotated[int | None, Query(gt=0, le=2**64 - 1)] = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 500,
+) -> list[Comment]:
     """The copy's newest comments (500 at most), oldest first; with box_id, only that box's thread."""
     record = access(controller, set_id, user)
     try:
@@ -65,25 +78,45 @@ def list_comments(set_id: Identifier, user: CurrentUser, controller: Controller,
     return [_comment(row, user.id, moderator) for row in rows]
 
 
-@router.post("/box-sets/{set_id}/comments", response_model=Comment, status_code=status.HTTP_201_CREATED,
-             responses={**ERRORS, 422: {"model": ApiError}})
-def add_comment(set_id: Identifier, request: CommentCreate, user: AuthenticatedWrite, controller: Controller) -> Comment:
+@router.post(
+    "/box-sets/{set_id}/comments",
+    response_model=Comment,
+    status_code=status.HTTP_201_CREATED,
+    responses={**ERRORS, 422: {"model": ApiError}},
+)
+def add_comment(
+    set_id: Identifier, request: CommentCreate, user: AuthenticatedWrite, controller: Controller
+) -> Comment:
     record = access(controller, set_id, user, "comment")
     COMMENTS.check(f"user:{user.id}", "You are commenting very quickly. Please wait a minute.")
-    if request.box_id is not None and not any(box["id"] == request.box_id and not box["deleted"] for box in record["boxes"]):
+    if request.box_id is not None and not any(
+        box["id"] == request.box_id and not box["deleted"] for box in record["boxes"]
+    ):
         raise HTTPException(422, f"Box {request.box_id} is not on this copy.")
     try:
         row = controller.add_comment(set_id, request.box_id, user.id, request.body)
     except DatabaseError as error:
         raise HTTPException(503, UNAVAILABLE) from error
     COMMENTS.record(f"user:{user.id}")
-    notify([record["owner_id"]], "comment", user.id, f"{user.username} commented on {copy_name(record)}: {quote(request.body)}",
-           f"/box-sets/{set_id}", record.get("tablet_slug"))
+    notify(
+        [record["owner_id"]],
+        "comment",
+        user.id,
+        f"{user.username} commented on {copy_name(record)}: {quote(request.body)}",
+        f"/box-sets/{set_id}",
+        record.get("tablet_slug"),
+    )
     return _comment(row, user.id, allows(record["permission"], "manage"))
 
 
-@router.delete("/box-sets/{set_id}/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT, responses=ERRORS)
-def delete_comment(set_id: Identifier, comment_id: Identifier, user: AuthenticatedWrite, controller: Controller) -> Response:
+@router.delete(
+    "/box-sets/{set_id}/comments/{comment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=ERRORS,
+)
+def delete_comment(
+    set_id: Identifier, comment_id: Identifier, user: AuthenticatedWrite, controller: Controller
+) -> Response:
     record = access(controller, set_id, user)
     try:
         found = controller.comment(set_id, comment_id)

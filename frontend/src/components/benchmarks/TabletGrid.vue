@@ -32,10 +32,28 @@ const text = (c) =>
       <summary class="cursor-pointer text-xs font-semibold">Show as a table</summary>
       <div class="mt-2 max-h-72 overflow-auto">
         <table class="w-full text-left text-sm">
-          <caption class="sr-only">Result per tablet</caption>
-          <thead><tr><th scope="col">Tablet</th><th scope="col">Signs</th><th scope="col">Found</th><th scope="col">Correct</th><th scope="col">Of</th><th scope="col">Rate</th></tr></thead>
+          <caption class="sr-only">
+            Result per tablet
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Tablet</th>
+              <th scope="col">Signs</th>
+              <th scope="col">Found</th>
+              <th scope="col">Correct</th>
+              <th scope="col">Of</th>
+              <th scope="col">Rate</th>
+            </tr>
+          </thead>
           <tbody>
-            <tr v-for="c in cells" :key="c.tablet"><th scope="row" class="font-semibold">{{ c.tablet }}</th><td>{{ c.truths }}</td><td>{{ c.found }}</td><td>{{ c.correct }}</td><td>{{ c.n }}</td><td>{{ pct(c.rate, 0) }}</td></tr>
+            <tr v-for="c in cells" :key="c.tablet">
+              <th scope="row" class="font-semibold">{{ c.tablet }}</th>
+              <td>{{ c.truths }}</td>
+              <td>{{ c.found }}</td>
+              <td>{{ c.correct }}</td>
+              <td>{{ c.n }}</td>
+              <td>{{ pct(c.rate, 0) }}</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -44,7 +62,15 @@ const text = (c) =>
 </template>
 
 <style scoped>
-.tablet-cell { transition: background-color 0.6s ease; }
-.tablet-cell.no-motion { transition: none; }
-@media (prefers-reduced-motion: reduce) { .tablet-cell { transition: none; } }
+.tablet-cell {
+  transition: background-color 0.6s ease;
+}
+.tablet-cell.no-motion {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tablet-cell {
+    transition: none;
+  }
+}
 </style>

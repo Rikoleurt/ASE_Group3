@@ -16,10 +16,16 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function render(saved = { ok: true, status: 201, json: async () => ({ id: 1, uncertain: false }) }) {
-  const fetch = vi.fn((url) => Promise.resolve(url === '/api/users/me'
-    ? { ok: true, json: async () => ({ user: { id: 1 }, csrf_token: 'csrf' }) }
-    : saved))
+function render(
+  saved = { ok: true, status: 201, json: async () => ({ id: 1, uncertain: false }) },
+) {
+  const fetch = vi.fn((url) =>
+    Promise.resolve(
+      url === '/api/users/me'
+        ? { ok: true, json: async () => ({ user: { id: 1 }, csrf_token: 'csrf' }) }
+        : saved,
+    ),
+  )
   vi.stubGlobal('fetch', fetch)
   wrapper = mount(SignCorrection, { props: { sign, analysisId: 12, catalogue } })
   return fetch
@@ -60,12 +66,17 @@ describe('Sign correction', () => {
     expect(url).toBe('/api/analysis/12/corrections')
     expect(options.headers['X-CSRF-Token']).toBe('csrf')
     expect(body).toEqual({ sign_id: 1, proposed_sign: 'AB81', note: 'clearer on the photo' })
-    expect(wrapper.get('[data-testid="correction-saved"]').text()).toContain('A reviewer will check it')
+    expect(wrapper.get('[data-testid="correction-saved"]').text()).toContain(
+      'A reviewer will check it',
+    )
   })
 
   it('flags an uncertain sign without proposing a label', async () => {
     const fetch = render({ ok: true, status: 201, json: async () => ({ id: 2, uncertain: true }) })
-    await wrapper.findAll('button').find((button) => button.text().startsWith('Not sure')).trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().startsWith('Not sure'))
+      .trigger('click')
     await flushPromises()
 
     expect(posted(fetch).body).toEqual({ sign_id: 1, uncertain: true, note: null })
@@ -83,12 +94,16 @@ describe('Sign correction', () => {
   })
 
   it('shows the server error and keeps the form', async () => {
-    render({ ok: false, status: 422, json: async () => ({ detail: 'This is already the model\'s reading.' }) })
+    render({
+      ok: false,
+      status: 422,
+      json: async () => ({ detail: "This is already the model's reading." }),
+    })
     await wrapper.get('#proposed-sign').setValue('AB59')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.get('[role="alert"]').text()).toBe('This is already the model\'s reading.')
+    expect(wrapper.get('[role="alert"]').text()).toBe("This is already the model's reading.")
     expect(wrapper.find('[data-testid="correction-saved"]').exists()).toBe(false)
   })
 })

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { join } from 'node:path'
+import process from 'node:process'
 import TutorialsView from '../views/TutorialsView.vue'
 import WelcomeTour from '../components/WelcomeTour.vue'
 import { LESSONS, SECTIONS, WATCHED, WELCOME_DISMISSED } from '../state/tutorials'
@@ -101,7 +102,7 @@ describe('Tutorials', () => {
     for (const lesson of LESSONS) {
       for (const ext of ['mp4', 'jpg']) {
         expect(
-          existsSync(resolve(__dirname, `../../public/tutorials/${lesson.id}.${ext}`)),
+          existsSync(join(process.cwd(), 'public', 'tutorials', `${lesson.id}.${ext}`)),
           `${lesson.id}.${ext}`,
         ).toBe(true)
       }

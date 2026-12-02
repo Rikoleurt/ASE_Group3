@@ -1,16 +1,65 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import BenchmarksView from '../views/BenchmarksView.vue'
-import { accuracyColor, bestVersion, contrast, gridMode, rampRgb, rankVersions, textRgb, worstToBest } from '../components/benchmarks/benchmarkData'
+import {
+  accuracyColor,
+  bestVersion,
+  contrast,
+  gridMode,
+  rampRgb,
+  rankVersions,
+  textRgb,
+  worstToBest,
+} from '../components/benchmarks/benchmarkData'
 
 let wrapper
 
 const both = { detection: true, identification: true }
 const signs = [
-  { sign: 'AB01', glyph: 'A', n: 10, id_correct: 9, e2e_n: 10, e2e_correct: 5, role: 'syllabogram', bucket: '5+', confused_with: [{ sign: 'AB02', count: 1 }] },
-  { sign: 'AB02', glyph: null, n: 4, id_correct: 1, e2e_n: 4, e2e_correct: 1, role: 'syllabogram', bucket: '2-4', confused_with: [] },
-  { sign: 'A100', glyph: 'B', n: 2, id_correct: 2, e2e_n: 2, e2e_correct: 2, role: 'logogram', bucket: '1', confused_with: [] },
-  { sign: 'AB10', glyph: 'C', n: 0, id_correct: 0, e2e_n: 3, e2e_correct: 0, role: 'logogram', bucket: 'unseen', confused_with: [] },
+  {
+    sign: 'AB01',
+    glyph: 'A',
+    n: 10,
+    id_correct: 9,
+    e2e_n: 10,
+    e2e_correct: 5,
+    role: 'syllabogram',
+    bucket: '5+',
+    confused_with: [{ sign: 'AB02', count: 1 }],
+  },
+  {
+    sign: 'AB02',
+    glyph: null,
+    n: 4,
+    id_correct: 1,
+    e2e_n: 4,
+    e2e_correct: 1,
+    role: 'syllabogram',
+    bucket: '2-4',
+    confused_with: [],
+  },
+  {
+    sign: 'A100',
+    glyph: 'B',
+    n: 2,
+    id_correct: 2,
+    e2e_n: 2,
+    e2e_correct: 2,
+    role: 'logogram',
+    bucket: '1',
+    confused_with: [],
+  },
+  {
+    sign: 'AB10',
+    glyph: 'C',
+    n: 0,
+    id_correct: 0,
+    e2e_n: 3,
+    e2e_correct: 0,
+    role: 'logogram',
+    bucket: 'unseen',
+    confused_with: [],
+  },
 ]
 const tablets = [
   { tablet: 'T1', truths: 10, found: 9, named: 9, read_top1: 9, identified: 10, id_correct: 5 },
@@ -18,39 +67,83 @@ const tablets = [
 ]
 function doc(version, over = {}) {
   return {
-    version, description: `${version} description`, kind: 'two_stage', stages: both, split: 'val', tablets: 131, reference: 'ref',
+    version,
+    description: `${version} description`,
+    kind: 'two_stage',
+    stages: both,
+    split: 'val',
+    tablets: 131,
+    reference: 'ref',
     metrics: { read_top1: 0.5, id_top1: 0.6, recall: 0.9, id_ece: 0.1 },
     ci95: { read_top1: [0.4, 0.6], id_top1: [0.5, 0.7], recall: [0.8, 0.95], id_ece: [0.05, 0.2] },
-    vs_reference: { read_top1: { diff: -0.1, lo: -0.2, hi: 0, verdict: 'worse' }, recall: { diff: 0.02, lo: -0.01, hi: 0.05, verdict: 'tie' } },
-    by_role: { syllabogram: 0.7, logogram: 0.3 }, by_bucket: { unseen: 0, 1: 0.1, '2-4': 0.5, '5+': 0.8 },
-    bucket_counts: { unseen: 3, 1: 2, '2-4': 4, '5+': 10 }, cost: { latency_s: 0.62, weights_mb: 9.4, train_minutes: 128.3 },
-    coverage_curve: [{ coverage: 0.5, id_top1: 0.9 }, { coverage: 1, id_top1: 0.6 }], signs, tablet_results: tablets, ...over,
+    vs_reference: {
+      read_top1: { diff: -0.1, lo: -0.2, hi: 0, verdict: 'worse' },
+      recall: { diff: 0.02, lo: -0.01, hi: 0.05, verdict: 'tie' },
+    },
+    by_role: { syllabogram: 0.7, logogram: 0.3 },
+    by_bucket: { unseen: 0, 1: 0.1, '2-4': 0.5, '5+': 0.8 },
+    bucket_counts: { unseen: 3, 1: 2, '2-4': 4, '5+': 10 },
+    cost: { latency_s: 0.62, weights_mb: 9.4, train_minutes: 128.3 },
+    coverage_curve: [
+      { coverage: 0.5, id_top1: 0.9 },
+      { coverage: 1, id_top1: 0.6 },
+    ],
+    signs,
+    tablet_results: tablets,
+    ...over,
   }
 }
 const docs = {
   alpha: doc('alpha', { metrics: { read_top1: 0.4, id_top1: 0.5, recall: 0.9, id_ece: 0.1 } }),
-  beta: doc('beta', { metrics: { read_top1: 0.7, id_top1: 0.8, recall: 0.95, id_ece: 0.05 }, vs_reference: { read_top1: { diff: 0.1, lo: 0.05, hi: 0.15, verdict: 'better' } } }),
-  idonly: doc('idonly', {
-    kind: 'shape_knn', stages: { detection: false, identification: true },
-    metrics: { id_top1: 0.65, id_ece: 0.07 }, ci95: { id_top1: [0.6, 0.7] }, vs_reference: {}, coverage_curve: [],
+  beta: doc('beta', {
+    metrics: { read_top1: 0.7, id_top1: 0.8, recall: 0.95, id_ece: 0.05 },
+    vs_reference: { read_top1: { diff: 0.1, lo: 0.05, hi: 0.15, verdict: 'better' } },
   }),
-  detonly: doc('detonly', { kind: 'detector', stages: { detection: true, identification: false }, metrics: { recall: 0.5 }, by_role: {}, by_bucket: {}, bucket_counts: {}, coverage_curve: [] }),
+  idonly: doc('idonly', {
+    kind: 'shape_knn',
+    stages: { detection: false, identification: true },
+    metrics: { id_top1: 0.65, id_ece: 0.07 },
+    ci95: { id_top1: [0.6, 0.7] },
+    vs_reference: {},
+    coverage_curve: [],
+  }),
+  detonly: doc('detonly', {
+    kind: 'detector',
+    stages: { detection: true, identification: false },
+    metrics: { recall: 0.5 },
+    by_role: {},
+    by_bucket: {},
+    bucket_counts: {},
+    coverage_curve: [],
+  }),
 }
 const index = {
-  versions: ['alpha', 'beta', 'idonly'].map((v) => ({ version: v, kind: docs[v].kind, stages: docs[v].stages, description: `${v} description`, read_top1: docs[v].metrics.read_top1 ?? null, id_top1: docs[v].metrics.id_top1 ?? null })),
+  versions: ['alpha', 'beta', 'idonly'].map((v) => ({
+    version: v,
+    kind: docs[v].kind,
+    stages: docs[v].stages,
+    description: `${v} description`,
+    read_top1: docs[v].metrics.read_top1 ?? null,
+    id_top1: docs[v].metrics.id_top1 ?? null,
+  })),
 }
 
 function stubFetch(overrides = {}) {
   const fetch = vi.fn(async (url) => {
     if (overrides[url]) return overrides[url]
     const body = url === '/api/benchmarks' ? index : docs[decodeURIComponent(url.split('/').pop())]
-    return body ? { ok: true, status: 200, json: async () => body } : { ok: false, status: 404, json: async () => ({ detail: 'Unknown benchmark version.' }) }
+    return body
+      ? { ok: true, status: 200, json: async () => body }
+      : { ok: false, status: 404, json: async () => ({ detail: 'Unknown benchmark version.' }) }
   })
   vi.stubGlobal('fetch', fetch)
   return fetch
 }
 function stubMotion(matches) {
-  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches, addEventListener: vi.fn(), removeEventListener: vi.fn() })))
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({ matches, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+  )
 }
 async function render() {
   wrapper = mount(BenchmarksView, { attachTo: document.body })
@@ -59,7 +152,8 @@ async function render() {
 }
 const select = () => wrapper.get('[data-testid="version-select"]')
 const tile = (key) => wrapper.get(`[data-metric="${key}"]`)
-const signIds = () => wrapper.findAll('[data-testid="glyph-grid"] button').map((b) => b.attributes('data-sign'))
+const signIds = () =>
+  wrapper.findAll('[data-testid="glyph-grid"] button').map((b) => b.attributes('data-sign'))
 async function tick(ms) {
   await vi.advanceTimersByTimeAsync(ms)
 }
@@ -79,7 +173,11 @@ describe('Benchmarks page', () => {
     expect(wrapper.get('[data-testid="meta"]').text()).toContain('val split')
     expect(wrapper.get('[data-testid="meta"]').text()).toContain('131 tablets')
     expect(select().attributes('title')).toContain('131 tablets')
-    expect(select().findAll('option').every((o) => o.attributes('title'))).toBe(true)
+    expect(
+      select()
+        .findAll('option')
+        .every((o) => o.attributes('title')),
+    ).toBe(true)
     expect(wrapper.text()).toContain('beta description')
     expect(tile('read_top1').text()).toContain('70.0%')
     expect(tile('read_top1').text()).toContain('95% interval 40% to 60%')
@@ -113,7 +211,19 @@ describe('Benchmarks page', () => {
   })
 
   it('shows empty group bars for a detection-only version', async () => {
-    const withDetOnly = { versions: [...index.versions, { version: 'detonly', kind: 'generic', stages: docs.detonly.stages, description: '', read_top1: null, id_top1: null }] }
+    const withDetOnly = {
+      versions: [
+        ...index.versions,
+        {
+          version: 'detonly',
+          kind: 'generic',
+          stages: docs.detonly.stages,
+          description: '',
+          read_top1: null,
+          id_top1: null,
+        },
+      ],
+    }
     stubFetch({ '/api/benchmarks': { ok: true, status: 200, json: async () => withDetOnly } })
     await render()
     await select().setValue('detonly')
@@ -156,7 +266,13 @@ describe('Benchmarks page', () => {
   })
 
   it('reports a failed index load and retries', async () => {
-    stubFetch({ '/api/benchmarks': { ok: false, status: 503, json: async () => ({ detail: 'Benchmark results are not available on this server.' }) } })
+    stubFetch({
+      '/api/benchmarks': {
+        ok: false,
+        status: 503,
+        json: async () => ({ detail: 'Benchmark results are not available on this server.' }),
+      },
+    })
     await render()
     expect(wrapper.get('[role="alert"]').text()).toContain('not available on this server')
     stubFetch()
@@ -166,7 +282,9 @@ describe('Benchmarks page', () => {
   })
 
   it('says so when nothing is published', async () => {
-    stubFetch({ '/api/benchmarks': { ok: true, status: 200, json: async () => ({ versions: [] }) } })
+    stubFetch({
+      '/api/benchmarks': { ok: true, status: 200, json: async () => ({ versions: [] }) },
+    })
     await render()
     expect(wrapper.text()).toContain('No benchmark results have been published yet.')
   })
@@ -196,7 +314,9 @@ describe('Glyph grid', () => {
     await render()
     await select().setValue('alpha')
     await flushPromises()
-    expect(wrapper.get('[data-sign="AB01"]').attributes('title')).toContain('50% read correctly end to end')
+    expect(wrapper.get('[data-sign="AB01"]').attributes('title')).toContain(
+      '50% read correctly end to end',
+    )
     expect(wrapper.get('[data-sign="AB10"]').classes()).not.toContain('border-dashed')
     docs.alpha.stages = both
     docs.alpha.kind = 'two_stage'
@@ -322,18 +442,54 @@ describe('Play worst to best', () => {
 
 // Real shapes from benchmark/history: a plain detector (kind "generic") cannot name signs,
 // the one-stage identity baseline names them end to end (badly), shape-knn only names given boxes.
-const generic = doc('generic-det', { kind: 'generic', stages: { detection: true, identification: false }, metrics: { read_top1: 0, recall: 0.8 }, ci95: { read_top1: [0, 0] }, vs_reference: {}, by_role: {}, by_bucket: {}, bucket_counts: {}, coverage_curve: [],
-  signs: signs.map((x) => ({ ...x, n: 0, id_correct: 0, e2e_correct: 0 })), tablet_results: tablets.map((t) => ({ ...t, read_top1: 0, identified: 0, id_correct: 0 })) })
-const oneStage = doc('one-stage', { kind: 'one_stage', stages: { detection: true, identification: false }, metrics: { read_top1: 0.01, recall: 0.05 }, vs_reference: {}, by_role: {}, by_bucket: {}, bucket_counts: {}, coverage_curve: [],
-  signs: signs.map((x) => ({ ...x, n: 0, id_correct: 0 })), tablet_results: tablets.map((t) => ({ ...t, identified: 0, id_correct: 0 })) })
+const generic = doc('generic-det', {
+  kind: 'generic',
+  stages: { detection: true, identification: false },
+  metrics: { read_top1: 0, recall: 0.8 },
+  ci95: { read_top1: [0, 0] },
+  vs_reference: {},
+  by_role: {},
+  by_bucket: {},
+  bucket_counts: {},
+  coverage_curve: [],
+  signs: signs.map((x) => ({ ...x, n: 0, id_correct: 0, e2e_correct: 0 })),
+  tablet_results: tablets.map((t) => ({ ...t, read_top1: 0, identified: 0, id_correct: 0 })),
+})
+const oneStage = doc('one-stage', {
+  kind: 'one_stage',
+  stages: { detection: true, identification: false },
+  metrics: { read_top1: 0.01, recall: 0.05 },
+  vs_reference: {},
+  by_role: {},
+  by_bucket: {},
+  bucket_counts: {},
+  coverage_curve: [],
+  signs: signs.map((x) => ({ ...x, n: 0, id_correct: 0 })),
+  tablet_results: tablets.map((t) => ({ ...t, identified: 0, id_correct: 0 })),
+})
 
 function withExtras(extra) {
   const all = { ...docs, 'generic-det': generic, 'one-stage': oneStage }
-  const idx = { versions: [...index.versions, ...extra.map((v) => ({ version: v, kind: all[v].kind, stages: all[v].stages, description: '', read_top1: all[v].metrics.read_top1 ?? null, id_top1: null }))] }
-  vi.stubGlobal('fetch', vi.fn(async (url) => {
-    const body = url === '/api/benchmarks' ? idx : all[decodeURIComponent(url.split('/').pop())]
-    return { ok: !!body, status: body ? 200 : 404, json: async () => body }
-  }))
+  const idx = {
+    versions: [
+      ...index.versions,
+      ...extra.map((v) => ({
+        version: v,
+        kind: all[v].kind,
+        stages: all[v].stages,
+        description: '',
+        read_top1: all[v].metrics.read_top1 ?? null,
+        id_top1: null,
+      })),
+    ],
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url) => {
+      const body = url === '/api/benchmarks' ? idx : all[decodeURIComponent(url.split('/').pop())]
+      return { ok: !!body, status: body ? 200 : 404, json: async () => body }
+    }),
+  )
 }
 
 describe('Versions that cannot name signs', () => {
@@ -356,7 +512,9 @@ describe('Versions that cannot name signs', () => {
     await select().setValue('one-stage')
     await flushPromises()
     expect(wrapper.find('[data-testid="glyph-grid"]').exists()).toBe(true)
-    expect(wrapper.get('[data-sign="AB01"]').attributes('title')).toContain('50% read correctly end to end')
+    expect(wrapper.get('[data-sign="AB01"]').attributes('title')).toContain(
+      '50% read correctly end to end',
+    )
     expect(tile('read_top1').text()).toContain('1.0%')
     expect(gridMode(oneStage)).toBe('e2e')
     expect(gridMode(generic)).toBe(null)
@@ -366,16 +524,39 @@ describe('Versions that cannot name signs', () => {
   it('lists a detector without a score but leaves it out of playback', async () => {
     withExtras(['generic-det'])
     await render()
-    const entry = { version: 'generic-det', kind: 'generic', stages: generic.stages, read_top1: 0, id_top1: null }
-    expect(worstToBest([...index.versions, entry]).map((v) => v.version)).not.toContain('generic-det')
-    expect(select().findAll('option').map((o) => o.element.value)).toContain('generic-det')
+    const entry = {
+      version: 'generic-det',
+      kind: 'generic',
+      stages: generic.stages,
+      read_top1: 0,
+      id_top1: null,
+    }
+    expect(worstToBest([...index.versions, entry]).map((v) => v.version)).not.toContain(
+      'generic-det',
+    )
+    expect(
+      select()
+        .findAll('option')
+        .map((o) => o.element.value),
+    ).toContain('generic-det')
   })
 })
 
 describe('Ranking tiers', () => {
   it('ranks end to end first, never mixing true-box scores into that order', () => {
-    const e = (version, read, id, kind = 'two_stage', stages = both) => ({ version, kind, stages, read_top1: read, id_top1: id })
-    const list = [e('hi-id', null, 0.99, 'shape_knn', { detection: false, identification: true }), e('low', 0.2, 0.3), e('high', 0.6, 0.7), e('none', null, null, 'x', { detection: false, identification: false })]
+    const e = (version, read, id, kind = 'two_stage', stages = both) => ({
+      version,
+      kind,
+      stages,
+      read_top1: read,
+      id_top1: id,
+    })
+    const list = [
+      e('hi-id', null, 0.99, 'shape_knn', { detection: false, identification: true }),
+      e('low', 0.2, 0.3),
+      e('high', 0.6, 0.7),
+      e('none', null, null, 'x', { detection: false, identification: false }),
+    ]
     const t = rankVersions(list)
     expect(t.endToEnd.map((v) => v.version)).toEqual(['low', 'high'])
     expect(t.idOnly.map((v) => v.version)).toEqual(['hi-id'])
@@ -390,7 +571,9 @@ describe('Playback robustness', () => {
 
   it('does nothing after unmount during the prefetch', async () => {
     let release
-    const gate = new Promise((r) => { release = r })
+    const gate = new Promise((r) => {
+      release = r
+    })
     const fetch = stubFetch()
     await render()
     fetch.mockImplementation(async (url) => {
@@ -407,7 +590,9 @@ describe('Playback robustness', () => {
 
   it('Stop during the prefetch cancels playback', async () => {
     let release
-    const gate = new Promise((r) => { release = r })
+    const gate = new Promise((r) => {
+      release = r
+    })
     const fetch = stubFetch()
     await render()
     fetch.mockImplementation(async (url) => {
@@ -439,7 +624,11 @@ describe('Playback robustness', () => {
   it('skips a version that fails to load and plays the rest', async () => {
     const fetch = stubFetch()
     await render()
-    fetch.mockImplementation(async (url) => (url.endsWith('/alpha') ? { ok: false, status: 500, json: async () => ({ detail: 'boom' }) } : answer(url)))
+    fetch.mockImplementation(async (url) =>
+      url.endsWith('/alpha')
+        ? { ok: false, status: 500, json: async () => ({ detail: 'boom' }) }
+        : answer(url),
+    )
     vi.useFakeTimers()
     await wrapper.get('[data-testid="play"]').trigger('click')
     await tick(0)
@@ -461,6 +650,8 @@ describe('Colour scale', () => {
   it('gives focused tiles an outline that clears the fill', async () => {
     stubFetch()
     await render()
-    expect(wrapper.get('[data-sign="AB01"]').classes()).toEqual(expect.arrayContaining(['focus-visible:outline-offset-2', 'focus-visible:outline-ink']))
+    expect(wrapper.get('[data-sign="AB01"]').classes()).toEqual(
+      expect.arrayContaining(['focus-visible:outline-offset-2', 'focus-visible:outline-ink']),
+    )
   })
 })

@@ -76,9 +76,11 @@ def embed_inks(model, inks: list[np.ndarray], batch: int = 64, device: str = "cp
     """(n, d) float32 features, one row per ink mask, processed in small batches."""
     rows = []
     for start in range(0, len(inks), batch):
-        images = [prepared(ink) for ink in inks[start:start + batch]]
-        rows.extend(vector.detach().cpu().numpy().astype(np.float32).ravel()
-                    for vector in model.embed(images, device=device, verbose=False))
+        images = [prepared(ink) for ink in inks[start : start + batch]]
+        rows.extend(
+            vector.detach().cpu().numpy().astype(np.float32).ravel()
+            for vector in model.embed(images, device=device, verbose=False)
+        )
     return np.stack(rows) if rows else np.zeros((0, 0), np.float32)
 
 

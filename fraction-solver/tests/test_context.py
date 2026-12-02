@@ -5,12 +5,16 @@ from la import context
 
 
 def model():
-    return context.PairModel.fit([["KU", "RO"], ["KU", "RO"], ["KU", "RO"], ["SA", "RA"], ["KU", "PA"]])
+    return context.PairModel.fit(
+        [["KU", "RO"], ["KU", "RO"], ["KU", "RO"], ["SA", "RA"], ["KU", "PA"]]
+    )
 
 
 def test_pair_probabilities_are_normalised_and_prefer_seen_pairs():
     m = model()
-    assert sum(m.prob(s, "KU") for s in m.vocabulary) + m.prob("<unseen>", "KU") == pytest.approx(1.0)
+    assert sum(m.prob(s, "KU") for s in m.vocabulary) + m.prob("<unseen>", "KU") == pytest.approx(
+        1.0
+    )
     assert m.prob("RO", "KU") > m.prob("RA", "KU")
     assert m.association("RO", "KU") > 0 > m.association("RA", "KU")
 
@@ -29,6 +33,14 @@ def test_decode_keeps_a_confident_reading():
 
 
 def test_doc_lines_keep_signs_and_fractions_only():
-    doc = {"lines": [[{"kind": "sign", "id": "AB81"}, {"kind": "number", "value": 3}, {"kind": "fraction", "id": "A707"}],
-                     [{"kind": "divider"}]]}
+    doc = {
+        "lines": [
+            [
+                {"kind": "sign", "id": "AB81"},
+                {"kind": "number", "value": 3},
+                {"kind": "fraction", "id": "A707"},
+            ],
+            [{"kind": "divider"}],
+        ]
+    }
     assert context.doc_lines(doc) == [["AB81", "A707"]]

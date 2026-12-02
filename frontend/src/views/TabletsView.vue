@@ -44,7 +44,9 @@ const OPEN_ERROR = ref('')
 const VERSIONS = ref([])
 const COMPARE = ref([]) // version keys ticked for comparing, 2 to 6
 const MAX_COMPARE = 6
-const COPIES = computed(() => VERSIONS.value.filter((version) => version.kind === 'copy' || version.kind === 'edition'))
+const COPIES = computed(() =>
+  VERSIONS.value.filter((version) => version.kind === 'copy' || version.kind === 'edition'),
+)
 let searched = ''
 let request = 0
 
@@ -57,7 +59,12 @@ const ACROSS_WORDS = ref(false)
 const SEQUENCE_ERROR = ref('')
 const SEARCHING = ref(false)
 const SKETCHING = ref(false)
-const HIGHLIGHT = computed(() => String(route.query.hl ?? '').split(',').filter(Boolean).map(Number))
+const HIGHLIGHT = computed(() =>
+  String(route.query.hl ?? '')
+    .split(',')
+    .filter(Boolean)
+    .map(Number),
+)
 
 async function searchSequence() {
   const q = QUERY.value.trim()
@@ -65,14 +72,23 @@ async function searchSequence() {
   if (!q) return
   SEARCHING.value = true
   try {
-    const query = new URLSearchParams({ q, source: SEQUENCE_SOURCE.value, across_words: String(ACROSS_WORDS.value), limit: '100' })
+    const query = new URLSearchParams({
+      q,
+      source: SEQUENCE_SOURCE.value,
+      across_words: String(ACROSS_WORDS.value),
+      limit: '100',
+    })
     const response = await fetch(`/api/corpus/search?${query}`)
     const body = await response.json().catch(() => null)
-    if (!response.ok) throw new Error(typeof body?.detail === 'string' ? body.detail : 'The search failed.')
+    if (!response.ok)
+      throw new Error(typeof body?.detail === 'string' ? body.detail : 'The search failed.')
     SEQUENCE.value = body
   } catch (failure) {
     SEQUENCE.value = null
-    SEQUENCE_ERROR.value = failure instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : failure.message
+    SEQUENCE_ERROR.value =
+      failure instanceof TypeError
+        ? "Couldn't reach the server. Check your connection and try again."
+        : failure.message
   } finally {
     SEARCHING.value = false
   }
@@ -84,7 +100,10 @@ function openHit(item) {
     return
   }
   const positions = item.hits.flatMap((hit) => hit.positions).filter((position) => position != null)
-  router.push({ path: `/tablets/${item.slug}`, query: positions.length ? { hl: positions.join(',') } : {} })
+  router.push({
+    path: `/tablets/${item.slug}`,
+    query: positions.length ? { hl: positions.join(',') } : {},
+  })
 }
 
 // Opened from a sequence search: bring the first highlighted sign into view once the drawing has
@@ -92,7 +111,9 @@ function openHit(item) {
 async function showFound() {
   if (!HIGHLIGHT.value.length) return
   await nextTick()
-  document.querySelector('[data-testid="sign-box"].found')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  document
+    .querySelector('[data-testid="sign-box"].found')
+    ?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
 }
 
 function addSketched(sign) {
@@ -119,7 +140,9 @@ async function toggleBookmark() {
   BOOKMARKING.value = true
   try {
     const marked = BOOKMARKS.value.includes(SLUG.value)
-    const response = await sessionFetch(`/api/bookmarks/${encodeURIComponent(SLUG.value)}`, { method: marked ? 'DELETE' : 'PUT' })
+    const response = await sessionFetch(`/api/bookmarks/${encodeURIComponent(SLUG.value)}`, {
+      method: marked ? 'DELETE' : 'PUT',
+    })
     if (response.ok) BOOKMARKS.value = (await response.json()).tablets
   } finally {
     BOOKMARKING.value = false
@@ -133,10 +156,19 @@ async function list(more = false) {
   LISTING.value = true
   LIST_ERROR.value = ''
   try {
-    const query = new URLSearchParams({ q: searched, limit: PAGE, offset: more ? TABLETS.value.length : 0 })
+    const query = new URLSearchParams({
+      q: searched,
+      limit: PAGE,
+      offset: more ? TABLETS.value.length : 0,
+    })
     const response = await fetch(`/api/tablets?${query}`)
     if (mine === listId) CORPUS_MISSING.value = response.status === 503
-    if (!response.ok) throw new Error(response.status === 503 ? 'The corpus is not installed on this server.' : 'The tablets could not be loaded.')
+    if (!response.ok)
+      throw new Error(
+        response.status === 503
+          ? 'The corpus is not installed on this server.'
+          : 'The tablets could not be loaded.',
+      )
     const page = await response.json()
     if (mine !== listId) return
     TABLETS.value = more ? [...TABLETS.value, ...page.items] : page.items
@@ -144,7 +176,11 @@ async function list(more = false) {
     WITHOUT_DRAWING.value = page.without_drawing ?? 0
     HINT.value = page.hint ?? ''
   } catch (failure) {
-    if (mine === listId) LIST_ERROR.value = failure instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : failure.message
+    if (mine === listId)
+      LIST_ERROR.value =
+        failure instanceof TypeError
+          ? "Couldn't reach the server. Check your connection and try again."
+          : failure.message
   } finally {
     if (mine === listId) LISTING.value = false
   }
@@ -162,15 +198,27 @@ async function show() {
   if (!SLUG.value) return
   LOADING.value = true
   try {
-    const response = await fetch(`/api/tablets/${encodeURIComponent(SLUG.value)}/boxes?source=${SOURCE.value}`)
+    const response = await fetch(
+      `/api/tablets/${encodeURIComponent(SLUG.value)}/boxes?source=${SOURCE.value}`,
+    )
     if (mine !== request) return
     if (!response.ok) {
       const body = await response.json().catch(() => null)
-      throw new Error(typeof body?.detail === 'string' ? body.detail : response.status === 404 ? 'Tablet not found.' : 'The boxes could not be loaded.')
+      throw new Error(
+        typeof body?.detail === 'string'
+          ? body.detail
+          : response.status === 404
+            ? 'Tablet not found.'
+            : 'The boxes could not be loaded.',
+      )
     }
     BOXES.value = await response.json()
   } catch (failure) {
-    if (mine === request) ERROR.value = failure instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : failure.message
+    if (mine === request)
+      ERROR.value =
+        failure instanceof TypeError
+          ? "Couldn't reach the server. Check your connection and try again."
+          : failure.message
   } finally {
     if (mine === request) LOADING.value = false
   }
@@ -181,12 +229,17 @@ async function checkCopy() {
   COPY_ID.value = null
   const slug = SLUG.value
   if (!slug || !sessionUser.value) return
-  const response = await sessionFetch(`/api/tablets/${encodeURIComponent(slug)}/box-set`).catch(() => null)
+  const response = await sessionFetch(`/api/tablets/${encodeURIComponent(slug)}/box-set`).catch(
+    () => null,
+  )
   if (slug === SLUG.value && response?.ok) COPY_ID.value = (await response.json()).id
 }
 
 function pick(slug) {
-  router.push({ path: `/tablets/${slug}`, query: route.query.boxes ? { boxes: route.query.boxes } : {} })
+  router.push({
+    path: `/tablets/${slug}`,
+    query: route.query.boxes ? { boxes: route.query.boxes } : {},
+  })
 }
 
 function setSource(source) {
@@ -205,17 +258,29 @@ async function correct(another = false) {
     const response = await sessionFetch('/api/box-sets', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tablet: SLUG.value, start: SOURCE.value, ...(another ? { new: true } : {}) }),
+      body: JSON.stringify({
+        tablet: SLUG.value,
+        start: SOURCE.value,
+        ...(another ? { new: true } : {}),
+      }),
     })
     if (response.status === 401) {
       await router.push({ path: '/login', query: { redirect: route.fullPath } })
       return
     }
     const body = await response.json().catch(() => null)
-    if (!response.ok) throw new Error(typeof body?.detail === 'string' ? body.detail : 'The boxes could not be opened for editing.')
+    if (!response.ok)
+      throw new Error(
+        typeof body?.detail === 'string'
+          ? body.detail
+          : 'The boxes could not be opened for editing.',
+      )
     await router.push(`/box-sets/${body.id}`)
   } catch (failure) {
-    OPEN_ERROR.value = failure instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : failure.message
+    OPEN_ERROR.value =
+      failure instanceof TypeError
+        ? "Couldn't reach the server. Check your connection and try again."
+        : failure.message
   } finally {
     OPENING.value = false
   }
@@ -240,10 +305,16 @@ async function download() {
     const response = await sessionFetch('/api/tablets/download', { method: 'POST' })
     const body = await response.json().catch(() => null)
     if (response.status === 409) return checkDownload() // already running (another admin, or another tab)
-    if (!response.ok) throw new Error(typeof body?.detail === 'string' ? body.detail : 'The download could not be started.')
+    if (!response.ok)
+      throw new Error(
+        typeof body?.detail === 'string' ? body.detail : 'The download could not be started.',
+      )
     track(body)
   } catch (failure) {
-    DOWNLOAD_ERROR.value = failure instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : failure.message
+    DOWNLOAD_ERROR.value =
+      failure instanceof TypeError
+        ? "Couldn't reach the server. Check your connection and try again."
+        : failure.message
   }
 }
 
@@ -262,7 +333,9 @@ async function loadVersions() {
   VERSIONS.value = []
   COMPARE.value = []
   if (!SLUG.value) return
-  const response = await fetch(`/api/tablets/${encodeURIComponent(SLUG.value)}/versions`).catch(() => null)
+  const response = await fetch(`/api/tablets/${encodeURIComponent(SLUG.value)}/versions`).catch(
+    () => null,
+  )
   if (mine === versionsId && response?.ok) VERSIONS.value = (await response.json()).items
 }
 watch([SLUG, () => sessionUser.value?.id], loadVersions, { immediate: true })
@@ -287,13 +360,19 @@ function compareVersions() {
 <template>
   <main class="mx-auto max-w-6xl px-6 py-10">
     <h1 class="text-3xl font-bold">Tablets</h1>
-    <p class="mt-1 text-ink/80">Every corpus tablet with the scholars' sign boxes. Compare them with the model's boxes, and correct either.</p>
+    <p class="mt-1 text-ink/80">
+      Every corpus tablet with the scholars' sign boxes. Compare them with the model's boxes, and
+      correct either.
+    </p>
 
     <div class="mt-6 flex flex-col gap-8 md:flex-row">
       <nav class="md:w-64 md:shrink-0" aria-label="Tablets">
         <div class="mb-2 flex gap-1 text-sm" role="group" aria-label="Search by">
           <button
-            v-for="option in [{ value: 'tablet', label: 'Tablet' }, { value: 'sequence', label: 'Sign sequence' }]"
+            v-for="option in [
+              { value: 'tablet', label: 'Tablet' },
+              { value: 'sequence', label: 'Sign sequence' },
+            ]"
             :key="option.value"
             type="button"
             class="cursor-pointer rounded px-2 py-0.5 hover:bg-bar"
@@ -301,30 +380,80 @@ function compareVersions() {
             :aria-pressed="MODE === option.value"
             :data-testid="`search-${option.value}`"
             @click="MODE = option.value"
-          >{{ option.label }}</button>
+          >
+            {{ option.label }}
+          </button>
         </div>
-        <form role="search" class="flex gap-2" @submit.prevent="MODE === 'sequence' ? searchSequence() : search()">
-          <label class="sr-only" for="tablet-search">{{ MODE === 'sequence' ? 'Find a sign sequence' : 'Find a tablet' }}</label>
-          <input id="tablet-search" v-model="QUERY" type="search" :placeholder="MODE === 'sequence' ? 'KU-RO, ku-*-ro, AB81' : 'HT 13'" class="min-w-0 flex-1 rounded border border-ink/30 bg-white px-3 py-1.5" />
-          <button type="submit" class="cursor-pointer rounded bg-bar px-3 py-1.5 font-semibold hover:brightness-95">Search</button>
+        <form
+          role="search"
+          class="flex gap-2"
+          @submit.prevent="MODE === 'sequence' ? searchSequence() : search()"
+        >
+          <label class="sr-only" for="tablet-search">{{
+            MODE === 'sequence' ? 'Find a sign sequence' : 'Find a tablet'
+          }}</label>
+          <input
+            id="tablet-search"
+            v-model="QUERY"
+            type="search"
+            :placeholder="MODE === 'sequence' ? 'KU-RO, ku-*-ro, AB81' : 'HT 13'"
+            class="min-w-0 flex-1 rounded border border-ink/30 bg-white px-3 py-1.5"
+          />
+          <button
+            type="submit"
+            class="cursor-pointer rounded bg-bar px-3 py-1.5 font-semibold hover:brightness-95"
+          >
+            Search
+          </button>
         </form>
         <div v-if="MODE === 'sequence'" class="mt-2 text-sm" data-testid="sequence-options">
-          <label class="flex items-center gap-1"><input v-model="ACROSS_WORDS" type="checkbox" data-testid="across-words" /> Across word breaks</label>
-          <label class="mt-1 flex items-center gap-1">In
-            <select v-model="SEQUENCE_SOURCE" class="rounded border border-ink/30 bg-white px-1" data-testid="sequence-source">
+          <label class="flex items-center gap-1"
+            ><input v-model="ACROSS_WORDS" type="checkbox" data-testid="across-words" /> Across word
+            breaks</label
+          >
+          <label class="mt-1 flex items-center gap-1"
+            >In
+            <select
+              v-model="SEQUENCE_SOURCE"
+              class="rounded border border-ink/30 bg-white px-1"
+              data-testid="sequence-source"
+            >
               <option value="scholar">the scholars' transcriptions</option>
               <option value="edition">the community editions</option>
             </select>
           </label>
-          <button type="button" class="mt-1 cursor-pointer underline" :aria-expanded="SKETCHING" data-testid="sequence-sketch" @click="SKETCHING = !SKETCHING">✎ Draw a sign to add</button>
-          <SketchPad v-if="SKETCHING" class="mt-2 rounded-lg bg-card p-2" :limit="6" @pick="addSketched" />
-          <p class="mt-1 text-xs text-ink/80">Signs by number or reading, joined by - ; * for any sign, | for either.</p>
+          <button
+            type="button"
+            class="mt-1 cursor-pointer underline"
+            :aria-expanded="SKETCHING"
+            data-testid="sequence-sketch"
+            @click="SKETCHING = !SKETCHING"
+          >
+            ✎ Draw a sign to add
+          </button>
+          <SketchPad
+            v-if="SKETCHING"
+            class="mt-2 rounded-lg bg-card p-2"
+            :limit="6"
+            @pick="addSketched"
+          />
+          <p class="mt-1 text-xs text-ink/80">
+            Signs by number or reading, joined by - ; * for any sign, | for either.
+          </p>
         </div>
         <p v-if="LIST_ERROR" role="alert" class="mt-3 text-confidence-low">{{ LIST_ERROR }}</p>
-        <p v-if="MODE === 'tablet'" class="mt-3 text-sm text-ink/80" role="status">{{ LISTING ? 'Loading…' : `${TOTAL} tablet${TOTAL === 1 ? '' : 's'}` }}</p>
-        <div v-if="WITHOUT_DRAWING || CORPUS_MISSING || DOWNLOAD" class="mt-2 rounded-lg bg-card p-2 text-xs text-ink/80" data-testid="missing-drawings">
+        <p v-if="MODE === 'tablet'" class="mt-3 text-sm text-ink/80" role="status">
+          {{ LISTING ? 'Loading…' : `${TOTAL} tablet${TOTAL === 1 ? '' : 's'}` }}
+        </p>
+        <div
+          v-if="WITHOUT_DRAWING || CORPUS_MISSING || DOWNLOAD"
+          class="mt-2 rounded-lg bg-card p-2 text-xs text-ink/80"
+          data-testid="missing-drawings"
+        >
           <p v-if="WITHOUT_DRAWING">
-            {{ WITHOUT_DRAWING }} more tablet{{ WITHOUT_DRAWING === 1 ? ' is' : 's are' }} hidden: {{ WITHOUT_DRAWING === 1 ? 'its drawing is' : 'their drawings are' }} not downloaded on this server.
+            {{ WITHOUT_DRAWING }} more tablet{{ WITHOUT_DRAWING === 1 ? ' is' : 's are' }} hidden:
+            {{ WITHOUT_DRAWING === 1 ? 'its drawing is' : 'their drawings are' }} not downloaded on
+            this server.
           </p>
           <template v-if="sessionAdmin">
             <button
@@ -334,21 +463,65 @@ function compareVersions() {
               :disabled="DOWNLOADING"
               data-testid="download-corpus"
               @click="download"
-            >{{ DOWNLOADING ? 'Downloading…' : 'Download the drawings (33 MB)' }}</button>
-            <p v-if="DOWNLOADING && DOWNLOAD.log.length" class="mt-1 font-mono" role="status" data-testid="download-progress">{{ DOWNLOAD.log.at(-1) }}</p>
-            <p v-else-if="DOWNLOAD?.state === 'done'" class="mt-1" role="status">Downloaded. The tablets are listed now.</p>
-            <p v-if="DOWNLOAD?.state === 'failed' || DOWNLOAD_ERROR" role="alert" class="mt-1 text-confidence-low">{{ DOWNLOAD_ERROR || DOWNLOAD.error }}</p>
-            <p v-if="WITHOUT_DRAWING || CORPUS_MISSING" class="mt-1 text-ink/80">From the corpus-v1 release on GitHub (CC BY-NC-SA 4.0). Or on the server: python scripts/fetch_corpus.py</p>
+            >
+              {{ DOWNLOADING ? 'Downloading…' : 'Download the drawings (33 MB)' }}
+            </button>
+            <p
+              v-if="DOWNLOADING && DOWNLOAD.log.length"
+              class="mt-1 font-mono"
+              role="status"
+              data-testid="download-progress"
+            >
+              {{ DOWNLOAD.log.at(-1) }}
+            </p>
+            <p v-else-if="DOWNLOAD?.state === 'done'" class="mt-1" role="status">
+              Downloaded. The tablets are listed now.
+            </p>
+            <p
+              v-if="DOWNLOAD?.state === 'failed' || DOWNLOAD_ERROR"
+              role="alert"
+              class="mt-1 text-confidence-low"
+            >
+              {{ DOWNLOAD_ERROR || DOWNLOAD.error }}
+            </p>
+            <p v-if="WITHOUT_DRAWING || CORPUS_MISSING" class="mt-1 text-ink/80">
+              From the corpus-v1 release on GitHub (CC BY-NC-SA 4.0). Or on the server: python
+              scripts/fetch_corpus.py
+            </p>
           </template>
-          <p v-else-if="WITHOUT_DRAWING || CORPUS_MISSING" class="mt-1">An admin can download them from this page. {{ HINT || 'Download them with: python scripts/fetch_corpus.py' }}</p>
+          <p v-else-if="WITHOUT_DRAWING || CORPUS_MISSING" class="mt-1">
+            An admin can download them from this page.
+            {{ HINT || 'Download them with: python scripts/fetch_corpus.py' }}
+          </p>
         </div>
-        <div v-if="MODE === 'tablet' && !QUERY.trim() && (BOOKMARKS.length || RECENT_TABLETS.length)" class="mt-3 text-sm" data-testid="quick-tablets">
-          <template v-for="group in [{ name: 'Bookmarked', slugs: BOOKMARKS, id: 'bookmarked' }, { name: 'Recently opened', slugs: RECENT_TABLETS.filter((slug) => !BOOKMARKS.includes(slug)).slice(0, 5), id: 'recent' }]" :key="group.id">
+        <div
+          v-if="MODE === 'tablet' && !QUERY.trim() && (BOOKMARKS.length || RECENT_TABLETS.length)"
+          class="mt-3 text-sm"
+          data-testid="quick-tablets"
+        >
+          <template
+            v-for="group in [
+              { name: 'Bookmarked', slugs: BOOKMARKS, id: 'bookmarked' },
+              {
+                name: 'Recently opened',
+                slugs: RECENT_TABLETS.filter((slug) => !BOOKMARKS.includes(slug)).slice(0, 5),
+                id: 'recent',
+              },
+            ]"
+            :key="group.id"
+          >
             <template v-if="group.slugs.length">
               <h2 class="mt-2 font-semibold text-ink/80">{{ group.name }}</h2>
               <ul :data-testid="`${group.id}-tablets`">
                 <li v-for="slug in group.slugs" :key="slug">
-                  <button type="button" class="w-full cursor-pointer rounded px-2 py-0.5 text-left hover:bg-bar" :class="{ 'bg-bar font-semibold': slug === SLUG }" @click="pick(slug)">{{ nameOf(slug) }}</button>
+                  <button
+                    type="button"
+                    class="w-full cursor-pointer rounded px-2 py-0.5 text-left hover:bg-bar"
+                    :class="{ 'bg-bar font-semibold': slug === SLUG }"
+                    @click="pick(slug)"
+                  >
+                    {{ nameOf(slug) }}
+                  </button>
                 </li>
               </ul>
             </template>
@@ -356,17 +529,31 @@ function compareVersions() {
           <h2 class="mt-2 font-semibold text-ink/80">All tablets</h2>
         </div>
         <template v-if="MODE === 'sequence'">
-          <p v-if="SEQUENCE_ERROR" role="alert" class="mt-3 text-confidence-low">{{ SEQUENCE_ERROR }}</p>
+          <p v-if="SEQUENCE_ERROR" role="alert" class="mt-3 text-confidence-low">
+            {{ SEQUENCE_ERROR }}
+          </p>
           <p v-else-if="SEARCHING" role="status" class="mt-3 text-sm">Searching…</p>
           <template v-else-if="SEQUENCE">
             <p class="mt-3 text-sm text-ink/80" role="status" data-testid="sequence-count">
-              {{ SEQUENCE.total_hits }} match{{ SEQUENCE.total_hits === 1 ? '' : 'es' }} on {{ SEQUENCE.total_tablets }} tablet{{ SEQUENCE.total_tablets === 1 ? '' : 's' }}
+              {{ SEQUENCE.total_hits }} match{{ SEQUENCE.total_hits === 1 ? '' : 'es' }} on
+              {{ SEQUENCE.total_tablets }} tablet{{ SEQUENCE.total_tablets === 1 ? '' : 's' }}
             </p>
             <ul class="mt-2 max-h-[60vh] overflow-auto" data-testid="sequence-results">
               <li v-for="item in SEQUENCE.items" :key="item.slug">
-                <button type="button" class="w-full cursor-pointer rounded px-2 py-1 text-left hover:bg-bar" :class="{ 'bg-bar font-semibold': item.slug === SLUG }" @click="openHit(item)">
-                  <span class="flex justify-between"><span>{{ item.tablet }}</span><span class="text-sm text-ink/80">{{ item.hits.length }}×</span></span>
-                  <span class="block text-xs text-ink/80">{{ [...new Set(item.hits.map((hit) => hit.text))].join(', ') }}<template v-if="item.release_id"> · in the community edition</template></span>
+                <button
+                  type="button"
+                  class="w-full cursor-pointer rounded px-2 py-1 text-left hover:bg-bar"
+                  :class="{ 'bg-bar font-semibold': item.slug === SLUG }"
+                  @click="openHit(item)"
+                >
+                  <span class="flex justify-between"
+                    ><span>{{ item.tablet }}</span
+                    ><span class="text-sm text-ink/80">{{ item.hits.length }}×</span></span
+                  >
+                  <span class="block text-xs text-ink/80"
+                    >{{ [...new Set(item.hits.map((hit) => hit.text))].join(', ')
+                    }}<template v-if="item.release_id"> · in the community edition</template></span
+                  >
                 </button>
               </li>
             </ul>
@@ -381,11 +568,22 @@ function compareVersions() {
               :aria-current="tablet.slug === SLUG ? 'page' : undefined"
               @click="pick(tablet.slug)"
             >
-              <span>{{ tablet.tablet }}</span><span class="text-sm text-ink/80">{{ tablet.signs }} sign{{ tablet.signs === 1 ? '' : 's' }}</span>
+              <span>{{ tablet.tablet }}</span
+              ><span class="text-sm text-ink/80"
+                >{{ tablet.signs }} sign{{ tablet.signs === 1 ? '' : 's' }}</span
+              >
             </button>
           </li>
         </ul>
-        <button v-if="MODE === 'tablet' && TABLETS.length < TOTAL" type="button" class="mt-2 cursor-pointer underline" :disabled="LISTING" @click="list(true)">More tablets</button>
+        <button
+          v-if="MODE === 'tablet' && TABLETS.length < TOTAL"
+          type="button"
+          class="mt-2 cursor-pointer underline"
+          :disabled="LISTING"
+          @click="list(true)"
+        >
+          More tablets
+        </button>
       </nav>
 
       <section class="min-w-0 flex-1" aria-live="polite">
@@ -398,12 +596,18 @@ function compareVersions() {
               type="button"
               class="cursor-pointer rounded px-2 py-0.5 text-xl leading-none hover:bg-bar disabled:opacity-50"
               :aria-pressed="BOOKMARKS.includes(SLUG)"
-              :aria-label="BOOKMARKS.includes(SLUG) ? 'Remove the bookmark' : 'Bookmark this tablet'"
-              :title="BOOKMARKS.includes(SLUG) ? 'Bookmarked: click to remove' : 'Bookmark this tablet'"
+              :aria-label="
+                BOOKMARKS.includes(SLUG) ? 'Remove the bookmark' : 'Bookmark this tablet'
+              "
+              :title="
+                BOOKMARKS.includes(SLUG) ? 'Bookmarked: click to remove' : 'Bookmark this tablet'
+              "
               :disabled="BOOKMARKING"
               data-testid="bookmark"
               @click="toggleBookmark"
-            >{{ BOOKMARKS.includes(SLUG) ? '★' : '☆' }}</button>
+            >
+              {{ BOOKMARKS.includes(SLUG) ? '★' : '☆' }}
+            </button>
             <div class="flex gap-1" role="group" aria-label="Which boxes">
               <button
                 v-for="option in SOURCES"
@@ -414,12 +618,18 @@ function compareVersions() {
                 :aria-pressed="SOURCE === option.value"
                 :data-testid="`source-${option.value}`"
                 @click="setSource(option.value)"
-              >{{ option.label }}</button>
+              >
+                {{ option.label }}
+              </button>
             </div>
           </div>
 
           <p v-if="LOADING" role="status" class="mt-4">
-            {{ SOURCE === 'model' ? 'The model is reading this tablet… the first reading can take half a minute.' : 'Loading…' }}
+            {{
+              SOURCE === 'model'
+                ? 'The model is reading this tablet… the first reading can take half a minute.'
+                : 'Loading…'
+            }}
           </p>
           <p v-else-if="ERROR" role="alert" class="mt-4 text-confidence-low">{{ ERROR }}</p>
 
@@ -432,7 +642,15 @@ function compareVersions() {
                 :disabled="OPENING"
                 data-testid="correct-boxes"
                 @click="correct()"
-              >{{ COPY_ID ? 'Open your corrected copy' : OPENING ? 'Opening…' : `Correct the ${SOURCE === 'model' ? "model's" : "scholars'"} boxes` }}</button>
+              >
+                {{
+                  COPY_ID
+                    ? 'Open your corrected copy'
+                    : OPENING
+                      ? 'Opening…'
+                      : `Correct the ${SOURCE === 'model' ? "model's" : "scholars'"} boxes`
+                }}
+              </button>
               <button
                 v-if="sessionUser && COPY_ID"
                 type="button"
@@ -440,8 +658,15 @@ function compareVersions() {
                 :disabled="OPENING"
                 data-testid="new-copy"
                 @click="correct(true)"
-              >New copy from the {{ SOURCE === 'model' ? "model's" : "scholars'" }} boxes</button>
-              <RouterLink v-else-if="!sessionUser" :to="{ path: '/login', query: { redirect: route.fullPath } }" class="underline">Log in to correct the boxes</RouterLink>
+              >
+                New copy from the {{ SOURCE === 'model' ? "model's" : "scholars'" }} boxes
+              </button>
+              <RouterLink
+                v-else-if="!sessionUser"
+                :to="{ path: '/login', query: { redirect: route.fullPath } }"
+                class="underline"
+                >Log in to correct the boxes</RouterLink
+              >
               <p v-if="OPEN_ERROR" role="alert" class="text-confidence-low">{{ OPEN_ERROR }}</p>
             </div>
 
@@ -455,11 +680,21 @@ function compareVersions() {
                   :highlight="SOURCE === 'scholar' ? HIGHLIGHT : []"
                   @select="(sign) => SOURCE === 'scholar' && seen(sign.id)"
                 >
-                  <img :src="`/api${BOXES.image_url}`" @load="showFound" :alt="`${BOXES.tablet} tracing`" class="w-full rounded-lg bg-white" />
+                  <img
+                    :src="`/api${BOXES.image_url}`"
+                    @load="showFound"
+                    :alt="`${BOXES.tablet} tracing`"
+                    class="w-full rounded-lg bg-white"
+                  />
                 </TabletOverlay>
               </div>
               <div class="flex min-w-0 flex-col gap-4">
-                <section v-if="sessionUser && VERSIONS.length" class="rounded-2xl bg-card p-4" aria-labelledby="versions-h" data-testid="versions">
+                <section
+                  v-if="sessionUser && VERSIONS.length"
+                  class="rounded-2xl bg-card p-4"
+                  aria-labelledby="versions-h"
+                  data-testid="versions"
+                >
                   <div class="flex flex-wrap items-baseline justify-between gap-2">
                     <h3 id="versions-h" class="font-bold">Versions of this tablet</h3>
                     <button
@@ -468,18 +703,30 @@ function compareVersions() {
                       :disabled="COMPARE.length < 2"
                       data-testid="compare-versions"
                       @click="compareVersions"
-                    >Compare {{ COMPARE.length >= 2 ? COMPARE.length : '' }} versions</button>
+                    >
+                      Compare {{ COMPARE.length >= 2 ? COMPARE.length : '' }} versions
+                    </button>
                     <button
                       type="button"
                       class="cursor-pointer rounded bg-bar px-3 py-1 text-sm font-semibold hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
                       :disabled="COMPARE.length < 2"
                       data-testid="merge-versions"
                       @click="mergeVersions"
-                    >Merge into an edition</button>
+                    >
+                      Merge into an edition
+                    </button>
                   </div>
-                  <p class="text-sm text-ink/80">Tick two to {{ MAX_COMPARE }} to see where they agree and differ, or to merge them into an edition of your own.</p>
+                  <p class="text-sm text-ink/80">
+                    Tick two to {{ MAX_COMPARE }} to see where they agree and differ, or to merge
+                    them into an edition of your own.
+                  </p>
                   <ul class="mt-2">
-                    <li v-for="version in VERSIONS" :key="version.key" class="flex items-center gap-3 py-1" data-testid="version">
+                    <li
+                      v-for="version in VERSIONS"
+                      :key="version.key"
+                      class="flex items-center gap-3 py-1"
+                      data-testid="version"
+                    >
                       <input
                         :id="`compare-${version.key}`"
                         v-model="COMPARE"
@@ -490,22 +737,45 @@ function compareVersions() {
                       />
                       <label :for="`compare-${version.key}`" class="flex-1">
                         {{ versionName(version) }}
-                        <span v-if="version.box_count != null" class="ml-1 text-sm text-ink/80">· {{ version.box_count }} box{{ version.box_count === 1 ? '' : 'es' }}</span>
-                        <span v-if="version.permission && !version.mine" class="ml-1 text-sm text-ink/80">· you can {{ version.permission === 'manage' ? 'manage' : version.permission }}</span>
+                        <span v-if="version.box_count != null" class="ml-1 text-sm text-ink/80"
+                          >· {{ version.box_count }} box{{
+                            version.box_count === 1 ? '' : 'es'
+                          }}</span
+                        >
+                        <span
+                          v-if="version.permission && !version.mine"
+                          class="ml-1 text-sm text-ink/80"
+                          >· you can
+                          {{
+                            version.permission === 'manage' ? 'manage' : version.permission
+                          }}</span
+                        >
                       </label>
-                      <RouterLink v-if="version.key.startsWith('copy:')" :to="`/box-sets/${version.key.slice(5)}`" class="inline-flex min-h-10 items-center px-1 text-sm underline">Open</RouterLink>
+                      <RouterLink
+                        v-if="version.key.startsWith('copy:')"
+                        :to="`/box-sets/${version.key.slice(5)}`"
+                        class="inline-flex min-h-10 items-center px-1 text-sm underline"
+                        >Open</RouterLink
+                      >
                     </li>
                   </ul>
-                  <p v-if="!COPIES.length" class="mt-1 text-sm text-ink/80">No corrected copies yet: yours, and those shared with you, will be listed here.</p>
+                  <p v-if="!COPIES.length" class="mt-1 text-sm text-ink/80">
+                    No corrected copies yet: yours, and those shared with you, will be listed here.
+                  </p>
                 </section>
                 <EditionsPanel :slug="SLUG" />
               </div>
             </div>
             <p class="mt-4">{{ BOXES.summary }}</p>
-            <p class="mt-1"><span class="text-ink/80">Transliteration:</span> {{ BOXES.symbol_interpretation }}</p>
+            <p class="mt-1">
+              <span class="text-ink/80">Transliteration:</span> {{ BOXES.symbol_interpretation }}
+            </p>
             <FractionCheck :analysis="{ ...BOXES, trained: true }" class="mt-6" />
             <p class="mt-6 text-sm text-ink/80" data-testid="credit">
-              {{ BOXES.credit.text }} <a :href="BOXES.credit.url" class="underline" rel="noopener" target="_blank">{{ BOXES.credit.licence }}</a>
+              {{ BOXES.credit.text }}
+              <a :href="BOXES.credit.url" class="underline" rel="noopener" target="_blank">{{
+                BOXES.credit.licence
+              }}</a>
             </p>
           </template>
         </template>

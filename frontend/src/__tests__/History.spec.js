@@ -89,7 +89,7 @@ it('falls back to the saved results when the kept image cannot be loaded', async
   expect(wrapper.text()).toContain(analysis.symbol_interpretation)
 })
 it('opens the corrected copy from a saved analysis', async () => {
-  const fetch = vi.fn(async (url, options = {}) => url === '/api/box-sets'
+  const fetch = vi.fn(async (url) => url === '/api/box-sets'
     ? { ok: true, status: 201, json: async () => ({ id: 5 }) }
     : url === '/api/users/me' ? { ok: true, json: async () => ({ user: { id: 1 }, csrf_token: 'csrf' }) }
       : { ok: true, json: async () => ({ ...metadata, image_url: '/api/analysis/12/image', result: { ...analysis, trained: true } }) })

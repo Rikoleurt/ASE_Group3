@@ -37,10 +37,10 @@ ROOT = fetch.ROOT
 ALLCROPS = ROOT / "data" / "cache" / "allcrops"
 FONT = ROOT.parent / "frontend" / "src" / "assets" / "fonts" / "NotoSansLinearA.woff2"
 PLUS_DIR = ROOT / "out" / "sign_crops_plus"
-FONT_MAX_REAL = 4          # signs with more real crops than this get no font copies
-FONT_COPIES = 12           # varied font copies per eligible sign
-FONT_PX = 200              # render size before thinning and framing
-FONT_THIN = 6              # erosion steps: font strokes are ~3x a tracing's
+FONT_MAX_REAL = 4  # signs with more real crops than this get no font copies
+FONT_COPIES = 12  # varied font copies per eligible sign
+FONT_PX = 200  # render size before thinning and framing
+FONT_THIN = 6  # erosion steps: font strokes are ~3x a tracing's
 SKIP_ROLES = {"erasure"}
 
 
@@ -53,7 +53,7 @@ def font_mask(char: str, font: ImageFont.FreeTypeFont) -> np.ndarray | None:
     thin = mask
     for _ in range(FONT_THIN):
         eroded = ndimage.binary_erosion(thin)
-        if eroded.sum() < 0.25 * thin.sum():   # never erode a fine stroke away
+        if eroded.sum() < 0.25 * thin.sum():  # never erode a fine stroke away
             break
         thin = eroded
     return augment.trim(thin)
@@ -61,7 +61,9 @@ def font_mask(char: str, font: ImageFont.FreeTypeFont) -> np.ndarray | None:
 
 def unplaced_drawings(annotations: list[dict]) -> list[tuple[str, Path]]:
     """(sign ID, drawing) for drawings with no box whose tablet belongs to train."""
-    placed = {(t["tablet"].replace(" ", "_"), s["position"]) for t in annotations for s in t["signs"]}
+    placed = {
+        (t["tablet"].replace(" ", "_"), s["position"]) for t in annotations for s in t["signs"]
+    }
     split = {t["tablet"].replace(" ", "_"): t["split"] for t in annotations}
     docs = fetch.load_cached()
     groups = {doc_id.replace(" ", "_"): group for doc_id, group in tablet_groups(docs).items()}
@@ -85,8 +87,14 @@ def unplaced_drawings(annotations: list[dict]) -> list[tuple[str, Path]]:
     return out
 
 
-def build_crops_plus(glyph, dataset: Path = DATASET_DIR, out: Path = PLUS_DIR, seed: int = 0,
-                     drawings: bool = True, font: bool = True) -> dict:
+def build_crops_plus(
+    glyph,
+    dataset: Path = DATASET_DIR,
+    out: Path = PLUS_DIR,
+    seed: int = 0,
+    drawings: bool = True,
+    font: bool = True,
+) -> dict:
     """`la.signcrops.build_crops`, then the extra train crops above. Returns the report.
 
     `glyph(sign_id)` gives the sign's Unicode character or None (the app's
@@ -95,8 +103,12 @@ def build_crops_plus(glyph, dataset: Path = DATASET_DIR, out: Path = PLUS_DIR, s
     """
     report = signcrops.build_crops(dataset, out, seed=seed)
     annotations = json.loads((dataset / "annotations.json").read_text(encoding="utf-8"))
-    real = Counter(signcrops.sign_id(s) for t in annotations if t["split"] == "train"
-                   for s in signcrops.identified(t))
+    real = Counter(
+        signcrops.sign_id(s)
+        for t in annotations
+        if t["split"] == "train"
+        for s in signcrops.identified(t)
+    )
     catalogue = signcrops.catalogue(annotations)
     classes = json.loads((out / "classes.json").read_text(encoding="utf-8"))
     rng = np.random.default_rng(seed + 1)
@@ -111,7 +123,10 @@ def build_crops_plus(glyph, dataset: Path = DATASET_DIR, out: Path = PLUS_DIR, s
                 continue
             folder = out / "train" / sign
             folder.mkdir(parents=True, exist_ok=True)
-            signcrops.save(augment.render(mask, margin=augment.CROP_MARGIN), folder / f"drawing_{path.stem}.png")
+            signcrops.save(
+                augment.render(mask, margin=augment.CROP_MARGIN),
+                folder / f"drawing_{path.stem}.png",
+            )
             added["drawings"][sign] += 1
             classes.setdefault(sign, catalogue[sign])
 
@@ -129,15 +144,22 @@ def build_crops_plus(glyph, dataset: Path = DATASET_DIR, out: Path = PLUS_DIR, s
             folder.mkdir(parents=True, exist_ok=True)
             for k in range(FONT_COPIES):
                 varied = augment.vary(mask, rng) if k else mask
-                signcrops.save(augment.render(varied, margin=augment.CROP_MARGIN), folder / f"font_{sign}_{k}.png")
+                signcrops.save(
+                    augment.render(varied, margin=augment.CROP_MARGIN),
+                    folder / f"font_{sign}_{k}.png",
+                )
             added["font"][sign] += FONT_COPIES
             classes.setdefault(sign, catalogue[sign])
 
-    (out / "classes.json").write_text(json.dumps(dict(sorted(classes.items())), indent=2, ensure_ascii=False)
-                                      + "\n", encoding="utf-8")
+    (out / "classes.json").write_text(
+        json.dumps(dict(sorted(classes.items())), indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
     report["plus"] = {
-        "drawings": sum(added["drawings"].values()), "drawing_signs": len(added["drawings"]),
-        "font_crops": sum(added["font"].values()), "font_signs": len(added["font"]),
+        "drawings": sum(added["drawings"].values()),
+        "drawing_signs": len(added["drawings"]),
+        "font_crops": sum(added["font"].values()),
+        "font_signs": len(added["font"]),
         "new_classes": sorted(s for s in added["font"] | added["drawings"] if real[s] == 0),
         "classes": len(classes),
     }

@@ -1,10 +1,12 @@
 """Scholars' workbench, story F: epigraphic marks on boxes, and manual reading order."""
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from backend.app import tablet_demo
 from backend.app.box_edits import EditError, MARK_DEFAULTS, marks_of, plan, same, state
 from backend.app.model.box_set import UpdateBox
 from backend.app.reading_pipeline.transliterate import line_text, marked
@@ -12,6 +14,20 @@ from backend.tests.test_box_sets import login, sql_controller
 from backend.tests.test_corpus_tablets import corpus_index, fake, tracing  # noqa: F401  (fixtures)
 
 KNOWN = {"AB81": "AB81", "AB01": "AB01", "AB59": "AB59", "AB77": "AB77"}.get
+
+
+@pytest.fixture(autouse=True)
+def known_signs(monkeypatch):
+    """CI has no trained reader, so no sign catalogue file: give the readings these tests use."""
+    monkeypatch.setattr(tablet_demo, "active_classifier", lambda: Path("classifier.pt"))
+    monkeypatch.setattr(
+        tablet_demo,
+        "sign_catalogue",
+        lambda weights: {
+            "AB77": {"name": "AB77 (ka)", "reading": "ka"},
+            "AB01": {"name": "AB01 (da)", "reading": "da"},
+        },
+    )
 
 
 def syllable(id, reading, x):

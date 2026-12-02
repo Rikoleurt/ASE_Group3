@@ -45,17 +45,18 @@ from la.signcrops import identified, sign_id
 EMBED_DIM = 128
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
-FONT_VARY_P = 0.9          # share of font draws that are varied (the rest are the plain render)
-REAL_VARY_P = 0.5          # share of real draws replaced by a varied copy of their ink
+FONT_VARY_P = 0.9  # share of font draws that are varied (the rest are the plain render)
+REAL_VARY_P = 0.5  # share of real draws replaced by a varied copy of their ink
 
 
 # ----------------------------------------------------------------------------- data
 
+
 @dataclass
 class Item:
     sign: str
-    crop: np.ndarray        # 128x128 uint8, black ink on white, cut like the classifier's
-    mask: np.ndarray        # the sign's own ink inside its box, for `augment.vary`
+    crop: np.ndarray  # 128x128 uint8, black ink on white, cut like the classifier's
+    mask: np.ndarray  # the sign's own ink inside its box, for `augment.vary`
 
 
 def read_train(annotations: list[dict], dataset: Path, load: Callable = load_mask) -> list[Item]:
@@ -70,16 +71,24 @@ def read_train(annotations: list[dict], dataset: Path, load: Callable = load_mas
         ink = load(Path(dataset) / tablet["image"])
         for s in named:
             x0, y0, x1, y1 = s["xyxy"]
-            items.append(Item(sign_id(s), augment.square_crop(ink, (x0, y0, x1, y1)),
-                              ink[int(y0):int(y1), int(x0):int(x1)].copy()))
+            items.append(
+                Item(
+                    sign_id(s),
+                    augment.square_crop(ink, (x0, y0, x1, y1)),
+                    ink[int(y0) : int(y1), int(x0) : int(x1)].copy(),
+                )
+            )
     return items
 
 
-def font_masks(signs: Sequence[str], glyph: Callable, font_path: Path | None = None) -> dict[str, np.ndarray]:
+def font_masks(
+    signs: Sequence[str], glyph: Callable, font_path: Path | None = None
+) -> dict[str, np.ndarray]:
     """Thinned ink mask of each sign's Noto Sans Linear A glyph (signs without one are left out)."""
     from PIL import ImageFont
 
     from la import cropsplus
+
     face = ImageFont.truetype(str(font_path or cropsplus.FONT), cropsplus.FONT_PX)
     out = {}
     for sign in signs:
@@ -107,7 +116,9 @@ class CropDataset:
     `(seed, e, i)`), so a resumed run repeats an uninterrupted one.
     """
 
-    def __init__(self, items: list[Item], fonts: dict[str, np.ndarray] | None = None, seed: int = 0):
+    def __init__(
+        self, items: list[Item], fonts: dict[str, np.ndarray] | None = None, seed: int = 0
+    ):
         self.items = items
         self.classes = sorted({i.sign for i in items})
         self.index = {c: n for n, c in enumerate(self.classes)}
@@ -130,11 +141,15 @@ class CropDataset:
 
     def __getitem__(self, i: int):
         import torch
+
         rng = np.random.default_rng([self.seed, self.epoch, i])
         if i < len(self.items):
             item = self.items[i]
-            crop = (augment.render(augment.vary(item.mask, rng), margin=augment.CROP_MARGIN)
-                    if rng.random() < REAL_VARY_P and item.mask.any() else item.crop)
+            crop = (
+                augment.render(augment.vary(item.mask, rng), margin=augment.CROP_MARGIN)
+                if rng.random() < REAL_VARY_P and item.mask.any()
+                else item.crop
+            )
         else:
             mask = self.fonts[i - len(self.items)][1]
             crop = render_font(augment.vary(mask, rng) if rng.random() < FONT_VARY_P else mask)
@@ -142,6 +157,7 @@ class CropDataset:
 
 
 # ----------------------------------------------------------------------------- reference bank
+
 
 @dataclass
 class RefBank:
@@ -151,9 +167,10 @@ class RefBank:
     its real references (k=1 is the max), fused by max with its font render's
     similarity when it has one. -1 where a sign has no reference at all.
     """
-    signs: np.ndarray            # sign ID of each reference
-    vectors: np.ndarray          # unit-normalised, (n x d)
-    is_font: np.ndarray          # True for font renders
+
+    signs: np.ndarray  # sign ID of each reference
+    vectors: np.ndarray  # unit-normalised, (n x d)
+    is_font: np.ndarray  # True for font renders
 
     def __post_init__(self):
         self.signs = np.asarray(self.signs)
@@ -177,7 +194,9 @@ class RefBank:
     def all_signs(self) -> list[str]:
         return sorted(set(self.real_signs) | set(self.font_signs))
 
-    def _score(self, sims: np.ndarray, sign: str, k: int, use_real: bool, use_font: bool) -> np.ndarray | None:
+    def _score(
+        self, sims: np.ndarray, sign: str, k: int, use_real: bool, use_font: bool
+    ) -> np.ndarray | None:
         parts = []
         real = self._real.get(sign, np.zeros(0, int)) if use_real else np.zeros(0, int)
         if len(real):
@@ -188,8 +207,14 @@ class RefBank:
             parts.append(sims[:, font].max(axis=1))
         return np.max(parts, axis=0) if parts else None
 
-    def scores(self, queries: np.ndarray, candidates: Sequence[str], k: int = 1,
-               use_real: bool = True, use_font: bool = True) -> np.ndarray:
+    def scores(
+        self,
+        queries: np.ndarray,
+        candidates: Sequence[str],
+        k: int = 1,
+        use_real: bool = True,
+        use_font: bool = True,
+    ) -> np.ndarray:
         """(n queries x n candidates), in candidate order; -1 for a candidate without references."""
         sims = queries @ self.vectors.T
         out = np.full((len(queries), len(candidates)), -1.0, dtype=np.float32)
@@ -199,8 +224,9 @@ class RefBank:
                 out[:, j] = s
         return out
 
-    def propose(self, queries: np.ndarray, top: int = 5, k: int = 1,
-                font_only: bool = False) -> list[list[tuple[str, float]]]:
+    def propose(
+        self, queries: np.ndarray, top: int = 5, k: int = 1, font_only: bool = False
+    ) -> list[list[tuple[str, float]]]:
         """Best `top` signs per query over the whole bank. `font_only` uses font renders alone: the zero-shot path."""
         signs = self.font_signs if font_only else self.all_signs
         s = self.scores(queries, signs, k, use_real=not font_only)
@@ -211,9 +237,17 @@ class RefBank:
         return out
 
 
-def blend(names: list[str], probs: np.ndarray, bank: RefBank, queries: np.ndarray, weight: float = 0.5,
-          temperature: float = 0.05, k: int = 1, zero_shot: bool = False,
-          propose_k: int = 5) -> tuple[list[str], np.ndarray]:
+def blend(
+    names: list[str],
+    probs: np.ndarray,
+    bank: RefBank,
+    queries: np.ndarray,
+    weight: float = 0.5,
+    temperature: float = 0.05,
+    k: int = 1,
+    zero_shot: bool = False,
+    propose_k: int = 5,
+) -> tuple[list[str], np.ndarray]:
     """(1 - weight) * classifier + weight * softmax(similarity / temperature), over the classifier's names.
 
     With `zero_shot`, each crop's `propose_k` best font matches that the classifier
@@ -226,8 +260,12 @@ def blend(names: list[str], probs: np.ndarray, bank: RefBank, queries: np.ndarra
     allowed = np.ones((len(probs), len(names)), dtype=bool)
     if zero_shot:
         known = set(names)
-        found = [[s for s, _ in row if s not in known]
-                 for row in bank.propose(queries, propose_k + len(known & set(bank.font_signs)), font_only=True)]
+        found = [
+            [s for s, _ in row if s not in known]
+            for row in bank.propose(
+                queries, propose_k + len(known & set(bank.font_signs)), font_only=True
+            )
+        ]
         found = [row[:propose_k] for row in found]
         extra = sorted({s for row in found for s in row})
         names += extra
@@ -245,6 +283,7 @@ def blend(names: list[str], probs: np.ndarray, bank: RefBank, queries: np.ndarra
 
 # ----------------------------------------------------------------------------- model
 
+
 def make_net(backbone: str = "resnet18", dim: int = EMBED_DIM, pretrained: bool = True):
     """Crop (B,1,128,128 uint8) -> unit embedding (B,dim)."""
     import torch
@@ -255,12 +294,19 @@ def make_net(backbone: str = "resnet18", dim: int = EMBED_DIM, pretrained: bool 
             super().__init__()
             if backbone == "resnet18":
                 from torchvision.models import ResNet18_Weights, resnet18
+
                 body = resnet18(weights=ResNet18_Weights.IMAGENET1K_V1 if pretrained else None)
                 body.fc = nn.Identity()
                 width = 512
             elif backbone == "tiny":
-                body = nn.Sequential(nn.Conv2d(3, 8, 3, 2, 1), nn.ReLU(), nn.Conv2d(8, 16, 3, 2, 1), nn.ReLU(),
-                                     nn.AdaptiveAvgPool2d(1), nn.Flatten())
+                body = nn.Sequential(
+                    nn.Conv2d(3, 8, 3, 2, 1),
+                    nn.ReLU(),
+                    nn.Conv2d(8, 16, 3, 2, 1),
+                    nn.ReLU(),
+                    nn.AdaptiveAvgPool2d(1),
+                    nn.Flatten(),
+                )
                 width = 16
             else:
                 raise ValueError(f"unknown backbone {backbone!r} (resnet18, tiny)")
@@ -293,7 +339,9 @@ def make_head(n_classes: int, dim: int):
             theta = torch.acos(cos.gather(1, labels[:, None]))
             target = torch.cos(theta + margin)
             # Past theta + margin > pi the cosine rises again; keep it falling (the "easy" fix).
-            target = torch.where(theta + margin < torch.pi, target, cos.gather(1, labels[:, None]) - margin * 0.5)
+            target = torch.where(
+                theta + margin < torch.pi, target, cos.gather(1, labels[:, None]) - margin * 0.5
+            )
             logits = cos.scatter(1, labels[:, None], target) * scale
             return nn.functional.cross_entropy(logits, labels), cos
 
@@ -304,26 +352,37 @@ def _to_gray(crops: list[np.ndarray]) -> np.ndarray:
     return np.stack([c if c.ndim == 2 else c[..., 0] for c in crops])[:, None]
 
 
-def embed_crops(net, crops: list[np.ndarray], device: str = "cpu", batch: int = 128,
-                dim: int = EMBED_DIM) -> np.ndarray:
+def embed_crops(
+    net, crops: list[np.ndarray], device: str = "cpu", batch: int = 128, dim: int = EMBED_DIM
+) -> np.ndarray:
     """Unit embeddings (n x dim) of HxW or HxWx3 uint8 crops."""
     import torch
+
     if not len(crops):
         return np.zeros((0, dim), np.float32)
     gray, out = _to_gray(crops), []
     net.eval()
     with torch.inference_mode():
         for i in range(0, len(gray), batch):
-            out.append(net(torch.from_numpy(gray[i:i + batch]).to(device)).cpu().numpy())
+            out.append(net(torch.from_numpy(gray[i : i + batch]).to(device)).cpu().numpy())
     return np.concatenate(out).astype(np.float32)
 
 
 class Comparer:
     """Network + reference bank: `scores`, `propose`, `blend`, `save`/`load`."""
 
-    def __init__(self, net, bank: RefBank, meta: dict | None = None, device: str = "cpu",
-                 weight: float = 0.5, temperature: float = 0.05, k: int = 1, zero_shot: bool = False,
-                 propose_k: int = 5):
+    def __init__(
+        self,
+        net,
+        bank: RefBank,
+        meta: dict | None = None,
+        device: str = "cpu",
+        weight: float = 0.5,
+        temperature: float = 0.05,
+        k: int = 1,
+        zero_shot: bool = False,
+        propose_k: int = 5,
+    ):
         self.net, self.bank, self.meta, self.device = net, bank, dict(meta or {}), device
         self.weight, self.temperature, self.k = weight, temperature, k
         self.zero_shot, self.propose_k = zero_shot, propose_k
@@ -332,43 +391,76 @@ class Comparer:
     def embed(self, crops: list[np.ndarray], batch: int = 128) -> np.ndarray:
         return embed_crops(self.net, crops, self.device, batch, self.bank.vectors.shape[1])
 
-    def scores(self, crops: list[np.ndarray], candidate_signs: Sequence[str], k: int | None = None) -> np.ndarray:
+    def scores(
+        self, crops: list[np.ndarray], candidate_signs: Sequence[str], k: int | None = None
+    ) -> np.ndarray:
         """Similarity of each crop to each candidate sign (n crops x n candidates, candidate order)."""
         return self.bank.scores(self.embed(crops), candidate_signs, self.k if k is None else k)
 
-    def propose(self, crops: list[np.ndarray], k: int = 5, font_only: bool = False) -> list[list[tuple[str, float]]]:
+    def propose(
+        self, crops: list[np.ndarray], k: int = 5, font_only: bool = False
+    ) -> list[list[tuple[str, float]]]:
         """Best `k` signs per crop from the whole bank (real references and font renders)."""
         return self.bank.propose(self.embed(crops), k, self.k, font_only)
 
-    def blend(self, names: list[str], probs: np.ndarray, crops: list[np.ndarray]) -> tuple[list[str], np.ndarray]:
-        return blend(names, probs, self.bank, self.embed(crops), self.weight, self.temperature, self.k,
-                     self.zero_shot, self.propose_k)
+    def blend(
+        self, names: list[str], probs: np.ndarray, crops: list[np.ndarray]
+    ) -> tuple[list[str], np.ndarray]:
+        return blend(
+            names,
+            probs,
+            self.bank,
+            self.embed(crops),
+            self.weight,
+            self.temperature,
+            self.k,
+            self.zero_shot,
+            self.propose_k,
+        )
 
     def save(self, path: Path) -> None:
         import torch
+
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        torch.save({"state": self.net.state_dict(), "meta": self.meta,
-                    "bank": {"signs": [str(s) for s in self.bank.signs], "vectors": self.bank.vectors,
-                             "is_font": self.bank.is_font}}, path)
+        torch.save(
+            {
+                "state": self.net.state_dict(),
+                "meta": self.meta,
+                "bank": {
+                    "signs": [str(s) for s in self.bank.signs],
+                    "vectors": self.bank.vectors,
+                    "is_font": self.bank.is_font,
+                },
+            },
+            path,
+        )
 
     @classmethod
     def load(cls, path: Path, device: str = "cpu", **kw) -> Comparer:
         import torch
+
         ck = torch.load(path, map_location="cpu", weights_only=False)
         meta = ck["meta"]
         net = make_net(meta["backbone"], meta["dim"], pretrained=False)
         net.load_state_dict(ck["state"])
         b = ck["bank"]
-        return cls(net, RefBank(np.array(b["signs"]), b["vectors"], b["is_font"]), meta, device, **kw)
+        return cls(
+            net, RefBank(np.array(b["signs"]), b["vectors"], b["is_font"]), meta, device, **kw
+        )
 
 
-def build_bank(net, items: list[Item], fonts: dict[str, np.ndarray], device: str = "cpu") -> RefBank:
+def build_bank(
+    net, items: list[Item], fonts: dict[str, np.ndarray], device: str = "cpu"
+) -> RefBank:
     """Embed every real train crop and the font render of every sign in `fonts` (the whole vocabulary)."""
     real = embed_crops(net, [i.crop for i in items], device)
     names = sorted(fonts)
     font = embed_crops(net, [render_font(fonts[s]) for s in names], device)
-    return RefBank(np.array([i.sign for i in items] + names), np.concatenate([real, font]),
-                   np.array([False] * len(items) + [True] * len(names)))
+    return RefBank(
+        np.array([i.sign for i in items] + names),
+        np.concatenate([real, font]),
+        np.array([False] * len(items) + [True] * len(names)),
+    )
 
 
 # ----------------------------------------------------------------------------- training
@@ -376,10 +468,24 @@ def build_bank(net, items: list[Item], fonts: dict[str, np.ndarray], device: str
 LOG_FIELDS = ("epoch", "loss", "train_acc", "lr", "margin", "seconds", "vram_peak_mb", "rss_mb")
 
 
-def train(items: list[Item], vocab_fonts: dict[str, np.ndarray], out: Path, epochs: int = 30,
-          batch: int = 128, lr: float = 1e-3, dim: int = EMBED_DIM, use_font: bool = False,
-          backbone: str = "resnet18", pretrained: bool = True, seed: int = 0, device: str | None = None,
-          margin: float = 0.3, scale: float = 30.0, resume: bool = True, log: Callable = print) -> Comparer:
+def train(
+    items: list[Item],
+    vocab_fonts: dict[str, np.ndarray],
+    out: Path,
+    epochs: int = 30,
+    batch: int = 128,
+    lr: float = 1e-3,
+    dim: int = EMBED_DIM,
+    use_font: bool = False,
+    backbone: str = "resnet18",
+    pretrained: bool = True,
+    seed: int = 0,
+    device: str | None = None,
+    margin: float = 0.3,
+    scale: float = 30.0,
+    resume: bool = True,
+    log: Callable = print,
+) -> Comparer:
     """Train on `items` (train split only), write `out/last.pt`, `out/log.csv`, `out/comparer.pt`.
 
     `vocab_fonts` (font masks of every sign with a glyph) feed the zero-shot bank
@@ -400,14 +506,28 @@ def train(items: list[Item], vocab_fonts: dict[str, np.ndarray], out: Path, epoc
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(epochs, 1))
     amp = device.startswith("cuda")
     scaler = torch.amp.GradScaler(enabled=amp)
-    meta = {"backbone": backbone, "dim": dim, "classes": data.classes, "font_train": use_font,
-            "pretrained": pretrained, "seed": seed, "epochs": epochs, "batch": batch, "lr": lr,
-            "margin": margin, "scale": scale, "n_real": len(items), "n_font_train": len(data.fonts)}
+    meta = {
+        "backbone": backbone,
+        "dim": dim,
+        "classes": data.classes,
+        "font_train": use_font,
+        "pretrained": pretrained,
+        "seed": seed,
+        "epochs": epochs,
+        "batch": batch,
+        "lr": lr,
+        "margin": margin,
+        "scale": scale,
+        "n_real": len(items),
+        "n_font_train": len(data.fonts),
+    }
     start, last = 0, out / "last.pt"
     if resume and last.is_file():
         ck = torch.load(last, map_location=device, weights_only=False)
         if ck["meta"]["classes"] != data.classes or ck["meta"]["dim"] != dim:
-            raise ValueError(f"{last} was trained on other classes or dimension; use a new --out or --no-resume")
+            raise ValueError(
+                f"{last} was trained on other classes or dimension; use a new --out or --no-resume"
+            )
         net.load_state_dict(ck["net"])
         head.load_state_dict(ck["head"])
         opt.load_state_dict(ck["opt"])
@@ -428,8 +548,12 @@ def train(items: list[Item], vocab_fonts: dict[str, np.ndarray], out: Path, epoc
             data.epoch = epoch
             net.train()
             head.train()
-            sampler = WeightedRandomSampler(weights, len(data), replacement=True,
-                                            generator=torch.Generator().manual_seed(seed * 100003 + epoch))
+            sampler = WeightedRandomSampler(
+                weights,
+                len(data),
+                replacement=True,
+                generator=torch.Generator().manual_seed(seed * 100003 + epoch),
+            )
             # Ramp the margin up over the first epochs: a full margin on a random head does not train.
             m = margin * min(1.0, (epoch + 1) / max(1, min(3, epochs // 4)))
             total, correct, seen = 0.0, 0, 0
@@ -448,13 +572,30 @@ def train(items: list[Item], vocab_fonts: dict[str, np.ndarray], out: Path, epoc
             lr_now = opt.param_groups[0]["lr"]
             sched.step()
             vram = torch.cuda.max_memory_allocated() / 2**20 if amp else 0.0
-            row = [epoch + 1, round(total / seen, 4), round(correct / seen, 4), f"{lr_now:.2e}", round(m, 3),
-                   round(time.time() - started, 1), round(vram), round(_rss_mb())]
+            row = [
+                epoch + 1,
+                round(total / seen, 4),
+                round(correct / seen, 4),
+                f"{lr_now:.2e}",
+                round(m, 3),
+                round(time.time() - started, 1),
+                round(vram),
+                round(_rss_mb()),
+            ]
             writer.writerow(row)
             fh.flush()
             log(" ".join(f"{k}={v}" for k, v in zip(LOG_FIELDS, row)))
-            torch.save({"net": net.state_dict(), "head": head.state_dict(), "opt": opt.state_dict(),
-                        "sched": sched.state_dict(), "epoch": epoch + 1, "meta": meta}, last)
+            torch.save(
+                {
+                    "net": net.state_dict(),
+                    "head": head.state_dict(),
+                    "opt": opt.state_dict(),
+                    "sched": sched.state_dict(),
+                    "epoch": epoch + 1,
+                    "meta": meta,
+                },
+                last,
+            )
     comparer = Comparer(net, build_bank(net, items, vocab_fonts, device), meta, device)
     comparer.save(out / "comparer.pt")
     return comparer
@@ -463,6 +604,7 @@ def train(items: list[Item], vocab_fonts: dict[str, np.ndarray], out: Path, epoc
 def _rss_mb() -> float:
     try:
         import psutil
+
         return psutil.Process().memory_info().rss / 2**20
     except Exception:  # noqa: BLE001  (psutil missing or denied: the column is informational)
         return float("nan")

@@ -24,13 +24,13 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-OPERATING_CONF = 0.25          # the web app's detection threshold
+OPERATING_CONF = 0.25  # the web app's detection threshold
 SWEEP = (0.05, 0.10, 0.15, 0.25, 0.35, 0.50, 0.65, 0.80)
 COVERAGES = (0.5, 0.8, 1.0)
 ECE_BINS = 15
 BUCKETS = ("unseen", "1", "2-4", "5+")
 LOWER_IS_BETTER = {"id_ece"}
-MACRO = "id_macro_top1"      # resampled within each sign, not by tablet: see `_macro_draws`
+MACRO = "id_macro_top1"  # resampled within each sign, not by tablet: see `_macro_draws`
 
 
 def bucket_of(train_count: int) -> str:
@@ -45,15 +45,15 @@ def bucket_of(train_count: int) -> str:
 @dataclass
 class Detection:
     confidence: float
-    labels: list[str]               # best first; empty if the model does not name signs
-    probs: list[float]              # same length as labels
-    truth: int = -1                 # index into the tablet's truths, -1 if unmatched
+    labels: list[str]  # best first; empty if the model does not name signs
+    probs: list[float]  # same length as labels
+    truth: int = -1  # index into the tablet's truths, -1 if unmatched
 
 
 @dataclass
 class Identification:
-    sign: str                       # true sign ID
-    labels: list[str]               # reader's top labels on the true box, best first
+    sign: str  # true sign ID
+    labels: list[str]  # reader's top labels on the true box, best first
     probs: list[float]
     role: str = "unknown"
     bucket: str = "5+"
@@ -62,13 +62,14 @@ class Identification:
 @dataclass
 class TabletRecord:
     tablet: str
-    truth_signs: list[str | None]   # per truth; None = identity unknown (review-added box)
+    truth_signs: list[str | None]  # per truth; None = identity unknown (review-added box)
     truth_learnable: list[bool]
     detections: list[Detection] = field(default_factory=list)
     identifications: list[Identification] = field(default_factory=list)
 
 
 # --- detection and end to end -------------------------------------------------
+
 
 def _at(record: TabletRecord, conf: float) -> list[Detection]:
     return [d for d in record.detections if d.confidence >= conf]
@@ -94,7 +95,9 @@ def detection_counts(records: list[TabletRecord], conf: float = OPERATING_CONF) 
             out["read_top3"] += sign in d.labels[:3]
             out["read_top1_learnable"] += top1 and r.truth_learnable[d.truth]
         out["named"] += sum(s is not None for s in r.truth_signs)
-        out["named_learnable"] += sum(s is not None and l for s, l in zip(r.truth_signs, r.truth_learnable))
+        out["named_learnable"] += sum(
+            s is not None and l for s, l in zip(r.truth_signs, r.truth_learnable)
+        )
     return dict(out)
 
 
@@ -137,6 +140,7 @@ def average_precision(records: list[TabletRecord]) -> float:
 
 # --- identification on true boxes ----------------------------------------------
 
+
 def _idents(records: list[TabletRecord]) -> list[Identification]:
     return [i for r in records for i in r.identifications]
 
@@ -174,14 +178,19 @@ def selective(idents: list[Identification], coverage: float) -> float:
     if not idents:
         return float("nan")
     order = sorted(idents, key=lambda i: -(i.probs[0] if i.probs else 0.0))
-    kept = order[:max(1, round(coverage * len(order)))]
+    kept = order[: max(1, round(coverage * len(order)))]
     return _top(kept, 1)
 
 
 def identification(records: list[TabletRecord]) -> dict[str, float]:
     idents = _idents(records)
-    out = {"id_top1": _top(idents, 1), "id_top3": _top(idents, 3), "id_top5": _top(idents, 5),
-           "id_macro_top1": macro_top1(idents), "id_ece": ece(idents)}
+    out = {
+        "id_top1": _top(idents, 1),
+        "id_top3": _top(idents, 3),
+        "id_top5": _top(idents, 5),
+        "id_macro_top1": macro_top1(idents),
+        "id_ece": ece(idents),
+    }
     for b in BUCKETS:
         out[f"id_top1_bucket_{b}"] = _top([i for i in idents if i.bucket == b], 1)
     for role in sorted({i.role for i in idents}):
@@ -200,7 +209,9 @@ def counts(records: list[TabletRecord]) -> dict[str, int]:
     return out
 
 
-def all_metrics(records: list[TabletRecord], detects: bool = True, identifies: bool = True) -> dict[str, float]:
+def all_metrics(
+    records: list[TabletRecord], detects: bool = True, identifies: bool = True
+) -> dict[str, float]:
     out: dict[str, float] = {}
     if detects:
         out.update(end_to_end(records))
@@ -216,10 +227,13 @@ def sweep(records: list[TabletRecord], thresholds=SWEEP) -> list[dict[str, float
 
 def coverage_curve(records: list[TabletRecord], points: int = 20) -> list[dict[str, float]]:
     idents = _idents(records)
-    return [{"coverage": c, "id_top1": selective(idents, c)} for c in np.linspace(0.05, 1.0, points)]
+    return [
+        {"coverage": c, "id_top1": selective(idents, c)} for c in np.linspace(0.05, 1.0, points)
+    ]
 
 
 # --- bootstrap -------------------------------------------------------------------
+
 
 def resample_indices(n: int, resamples: int = 1000, seed: int = 0) -> np.ndarray:
     """Tablet indices for every resample. Share them between models to pair the comparison."""
@@ -257,8 +271,12 @@ def _macro_values(hits: dict[str, np.ndarray], draws: dict[str, np.ndarray]) -> 
     return np.mean([hits[k][d].mean(axis=1) for k, d in draws.items()], axis=0)
 
 
-def bootstrap(records: list[TabletRecord], metric: Callable[[list[TabletRecord]], dict[str, float]],
-              draws: np.ndarray, level: float = 0.95) -> dict[str, tuple[float, float]]:
+def bootstrap(
+    records: list[TabletRecord],
+    metric: Callable[[list[TabletRecord]], dict[str, float]],
+    draws: np.ndarray,
+    level: float = 0.95,
+) -> dict[str, tuple[float, float]]:
     values: dict[str, list[float]] = defaultdict(list)
     for row in draws:
         for k, v in metric([records[i] for i in row]).items():
@@ -269,9 +287,13 @@ def bootstrap(records: list[TabletRecord], metric: Callable[[list[TabletRecord]]
     return out
 
 
-def paired_difference(records: list[TabletRecord], reference: list[TabletRecord],
-                      metric: Callable[[list[TabletRecord]], dict[str, float]],
-                      draws: np.ndarray, level: float = 0.95) -> dict[str, dict[str, float]]:
+def paired_difference(
+    records: list[TabletRecord],
+    reference: list[TabletRecord],
+    metric: Callable[[list[TabletRecord]], dict[str, float]],
+    draws: np.ndarray,
+    level: float = 0.95,
+) -> dict[str, dict[str, float]]:
     """Model minus reference on the same resampled tablets: point estimate and CI."""
     if [r.tablet for r in records] != [r.tablet for r in reference]:
         raise ValueError("paired comparison needs the same tablets in the same order")
@@ -292,6 +314,10 @@ def paired_difference(records: list[TabletRecord], reference: list[TabletRecord]
             v = list(_macro_values(ha, md) - _macro_values(hb, md))
         lo, hi = _interval(v, level)
         up, down = ("worse", "better") if k in LOWER_IS_BETTER else ("better", "worse")
-        out[k] = {"diff": point_a[k] - point_b[k], "lo": lo, "hi": hi,
-                  "verdict": up if lo > 0 else down if hi < 0 else "tie"}
+        out[k] = {
+            "diff": point_a[k] - point_b[k],
+            "lo": lo,
+            "hi": hi,
+            "verdict": up if lo > 0 else down if hi < 0 else "tie",
+        }
     return out

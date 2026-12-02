@@ -13,11 +13,14 @@ class CatalogueSign(BaseModel):
     name: str  # e.g. "AB81 (ku)"
     glyph: str | None  # the Unicode Linear A character, when there is one
     reading: str | None = None  # the sign's phonetic value, e.g. "ku", when it has one
-    preview_url: str | None = None  # a small picture: its most typical corpus drawing or its character
+    preview_url: str | None = (
+        None  # a small picture: its most typical corpus drawing or its character
+    )
 
 
 class CorrectionCreate(BaseModel):
     """Either a replacement sign from the catalogue, or a flag that the reading is uncertain."""
+
     sign_id: int = Field(gt=0)  # the detected sign's id in the analysis
     proposed_sign: str | None = Field(default=None, min_length=1, max_length=32)
     uncertain: bool = False
@@ -52,6 +55,7 @@ class CorrectionReview(BaseModel):
 
 class CorrectionExportSign(BaseModel):
     """One sign as in the training annotations (la.signboxes): its ID and pixel box."""
+
     sign: str
     xyxy: list[int]  # x0, y0, x1, y1 in pixels of the uploaded image
     source: Literal["correction"] = "correction"
@@ -62,6 +66,7 @@ class CorrectionExportSign(BaseModel):
 
 class CorrectionExportTablet(BaseModel):
     """Approved corrections of one analysis, grouped like a tablet in the training annotations."""
+
     analysis_id: int
     filename: str
     width: int

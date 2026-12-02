@@ -13,10 +13,18 @@ afterEach(() => {
 })
 
 async function render(session) {
-  vi.stubGlobal('fetch', vi.fn(async () => (session
-    ? { ok: true, status: 200, json: async () => session }
-    : { ok: false, status: 401, json: async () => ({ detail: 'Please log in.' }) })))
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:any(.*)', component: { template: '<p/>' } }] })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      session
+        ? { ok: true, status: 200, json: async () => session }
+        : { ok: false, status: 401, json: async () => ({ detail: 'Please log in.' }) },
+    ),
+  )
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/:any(.*)', component: { template: '<p/>' } }],
+  })
   await router.push('/')
   await router.isReady()
   wrapper = mount(TopBar, { global: { plugins: [router] }, attachTo: document.body })
@@ -30,7 +38,15 @@ describe('Top bar', () => {
   it('lists each main page once, and the HT 13 demos under a menu', async () => {
     await render(null)
     const main = wrapper.findAll('nav[aria-label="Main"] > a').map((a) => a.attributes('href'))
-    expect(main).toEqual(['/', '/analysis', '/tablets', '/signs', '/community', '/benchmarks', '/tutorials'])
+    expect(main).toEqual([
+      '/',
+      '/analysis',
+      '/tablets',
+      '/signs',
+      '/community',
+      '/benchmarks',
+      '/tutorials',
+    ])
     expect(wrapper.find('a[href="/tablet-demo"]').isVisible()).toBe(false)
     await wrapper.get('[data-testid="demos-menu"]').trigger('click')
     expect(visible('a[href="/tablet-demo"]')).toBe(true)
@@ -40,7 +56,12 @@ describe('Top bar', () => {
   })
 
   it('keeps account pages under the profile button, by role', async () => {
-    await render({ user: { id: 1, username: 'dev', email: 'dev@ase3.com' }, csrf_token: 'c', reviewer: true, admin: false })
+    await render({
+      user: { id: 1, username: 'dev', email: 'dev@ase3.com' },
+      csrf_token: 'c',
+      reviewer: true,
+      admin: false,
+    })
     expect(wrapper.get('[data-testid="account-menu"]').text()).toContain('dev')
     expect(visible('a[href="/shared"]')).toBe(false)
     await wrapper.get('[data-testid="account-menu"]').trigger('click')

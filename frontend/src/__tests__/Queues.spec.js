@@ -4,7 +4,6 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import QueuesView from '../views/QueuesView.vue'
 import { sessionReviewer } from '../state/session'
 
-const BOX = { x: 0.1, y: 0.1, w: 0.1, h: 0.2 }
 const row = (slug, score, extra = {}) => ({
   slug,
   tablet: slug.replace('-', ' '),

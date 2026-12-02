@@ -3,17 +3,32 @@
 import csv
 import io
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from backend.app import glyph_index
+from backend.app import glyph_index, tablet_demo
 from backend.app.main import app
 from backend.tests.test_corpus_tablets import corpus_index, fake, tracing  # noqa: F401  (fixtures)
 from backend.tests.test_editions import an_edition, editions, person, release  # noqa: F401
 
 TEI = "{http://www.tei-c.org/ns/1.0}"
+
+
+@pytest.fixture(autouse=True)
+def known_signs(monkeypatch):
+    """CI has no trained reader, so no sign catalogue file: give the readings these tests use."""
+    monkeypatch.setattr(tablet_demo, "active_classifier", lambda: Path("classifier.pt"))
+    monkeypatch.setattr(
+        tablet_demo,
+        "sign_catalogue",
+        lambda weights: {
+            "AB77": {"name": "AB77 (ka)", "reading": "ka"},
+            "AB01": {"name": "AB01 (da)", "reading": "da"},
+        },
+    )
 
 
 @pytest.fixture

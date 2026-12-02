@@ -67,12 +67,20 @@ def fetch(with_crops: bool = False, force: bool = False, log=print) -> None:
     Also used by the web app's download button (backend/app/corpus_download.py)."""
     auth = token()
     try:
-        with urllib.request.urlopen(request(
-                f"https://api.github.com/repos/{REPO}/releases/tags/{TAG}", auth,
-                "application/vnd.github+json")) as response:
+        with urllib.request.urlopen(
+            request(
+                f"https://api.github.com/repos/{REPO}/releases/tags/{TAG}",
+                auth,
+                "application/vnd.github+json",
+            )
+        ) as response:
             release = json.load(response)
     except urllib.error.HTTPError as error:
-        hint = " (set GITHUB_TOKEN: the repository is private)" if error.code == 404 and not auth else ""
+        hint = (
+            " (set GITHUB_TOKEN: the repository is private)"
+            if error.code == 404 and not auth
+            else ""
+        )
         raise FetchError(f"Cannot read release {TAG}: HTTP {error.code}{hint}") from error
     except urllib.error.URLError as error:
         raise FetchError(f"Cannot reach GitHub: {error.reason}") from error
@@ -88,18 +96,27 @@ def fetch(with_crops: bool = False, force: bool = False, log=print) -> None:
             asset = assets[name]
             log(f"downloading {name} ({asset['size'] / 1e6:.1f} MB)…")
             archive = Path(scratch) / name
-            with urllib.request.urlopen(request(asset["url"], auth, "application/octet-stream")) as response:
+            with urllib.request.urlopen(
+                request(asset["url"], auth, "application/octet-stream")
+            ) as response:
                 archive.write_bytes(response.read())
             if archive.stat().st_size != asset["size"]:
                 raise FetchError(f"Download of {name} was incomplete")
             written, kept = unpack(archive, force)
-            log(f"  unpacked {written} file(s) into fraction-solver/" + (f", kept {kept} already present" if kept else ""))
+            log(
+                f"  unpacked {written} file(s) into fraction-solver/"
+                + (f", kept {kept} already present" if kept else "")
+            )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--with-crops", action="store_true", help="also download the sign crops (16 MB)")
-    parser.add_argument("--force", action="store_true", help="overwrite files that are already present")
+    parser.add_argument(
+        "--with-crops", action="store_true", help="also download the sign crops (16 MB)"
+    )
+    parser.add_argument(
+        "--force", action="store_true", help="overwrite files that are already present"
+    )
     args = parser.parse_args()
     try:
         fetch(args.with_crops, args.force, lambda line: print(line, flush=True))

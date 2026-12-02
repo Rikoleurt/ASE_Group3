@@ -11,7 +11,9 @@ from la import classifiers
 def tv_checkpoint(tmp_path):
     """A tiny untrained torchvision classifier saved as PR #67 saves them."""
     classes = ["A301", "AB01", "AB77"]
-    model = classifiers._replace_head(torchvision.models.resnet18(weights=None), "resnet18", len(classes))
+    model = classifiers._replace_head(
+        torchvision.models.resnet18(weights=None), "resnet18", len(classes)
+    )
     path = tmp_path / "anywhere" / "best.pt"  # no 'bench_tv-' folder: recognised by contents
     path.parent.mkdir()
     torch.save({"arch": "resnet18", "classes": classes, "state": model.state_dict()}, path)

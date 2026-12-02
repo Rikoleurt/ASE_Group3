@@ -8,7 +8,9 @@ from backend.app.model.mention import ResolvedMention
 
 PositiveId = Annotated[int, Field(gt=0, le=2**64 - 1)]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
-CommentBody = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+CommentBody = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+]
 DiscussionFilter = Literal["recent", "tablet", "author"]
 
 
@@ -39,13 +41,16 @@ class DiscussionSummary(BaseModel):
     symbol_name: str | None = None
     tablet_filename: str = ""
     score: int = 0
-    
+
+
 class VoteSet(BaseModel):
     value: Literal[-1, 0, 1]
+
 
 class VoteState(BaseModel):
     score: int
     my_vote: int
+
 
 class DiscussionPage(BaseModel):
     items: list[DiscussionSummary]

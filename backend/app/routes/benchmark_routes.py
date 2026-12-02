@@ -40,11 +40,15 @@ def _read(path: Path) -> dict:
 def _index() -> dict:
     folder = history_dir()
     if not folder.is_dir():
-        raise HTTPException(status_code=503, detail="Benchmark results are not available on this server.")
+        raise HTTPException(
+            status_code=503, detail="Benchmark results are not available on this server."
+        )
     try:
         return _read(folder / "index.json")
     except FileNotFoundError as error:
-        raise HTTPException(status_code=503, detail="Benchmark results are not available on this server.") from error
+        raise HTTPException(
+            status_code=503, detail="Benchmark results are not available on this server."
+        ) from error
 
 
 @router.get("")

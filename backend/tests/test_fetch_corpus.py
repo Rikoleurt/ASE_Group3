@@ -1,4 +1,5 @@
 """scripts/fetch_corpus.py: the corpus data from the corpus-v1 release, unpacked safely."""
+
 import io
 import json
 import zipfile
@@ -17,8 +18,13 @@ def zipped(files: dict) -> bytes:
 
 
 ARCHIVES = {
-    "linear_a_corpus.zip": zipped({"data/LICENCE-corpus.txt": "CC BY-NC-SA", "data/cache/HT-13.json": "{}",
-                                   "out/yolo_signs/annotations.json": "[]"}),
+    "linear_a_corpus.zip": zipped(
+        {
+            "data/LICENCE-corpus.txt": "CC BY-NC-SA",
+            "data/cache/HT-13.json": "{}",
+            "out/yolo_signs/annotations.json": "[]",
+        }
+    ),
     "linear_a_tracings.zip": zipped({"data/images/HT-13/HT-13-1367w-a.png": "tracing"}),
     "linear_a_sign_crops.zip": zipped({"data/images/HT-13/HT-13_1-10w-b.png": "crop"}),
 }
@@ -27,8 +33,12 @@ ARCHIVES = {
 @pytest.fixture
 def github(monkeypatch, tmp_path):
     """A fake GitHub: the release JSON, then each archive's bytes."""
-    release = {"assets": [{"name": name, "url": f"https://api.github.test/assets/{name}", "size": len(data)}
-                          for name, data in ARCHIVES.items()]}
+    release = {
+        "assets": [
+            {"name": name, "url": f"https://api.github.test/assets/{name}", "size": len(data)}
+            for name, data in ARCHIVES.items()
+        ]
+    }
     monkeypatch.setattr(fetch_corpus, "TARGET", tmp_path / "fraction-solver")
     monkeypatch.setattr(fetch_corpus, "token", lambda: "secret")
     monkeypatch.setattr("sys.argv", ["fetch_corpus.py"])
@@ -73,7 +83,9 @@ def test_an_incomplete_download_stops(github):
     assert not (fetch_corpus.TARGET / "data").exists()
 
 
-@pytest.mark.parametrize("name", ["../evil.txt", "/etc/passwd", "backend/app/main.py", "data/../../x"])
+@pytest.mark.parametrize(
+    "name", ["../evil.txt", "/etc/passwd", "backend/app/main.py", "data/../../x"]
+)
 def test_archives_cannot_write_outside_the_corpus_folders(name, tmp_path, monkeypatch):
     monkeypatch.setattr(fetch_corpus, "TARGET", tmp_path)
     archive = tmp_path / "bad.zip"

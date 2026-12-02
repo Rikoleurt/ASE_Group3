@@ -23,7 +23,7 @@ from collections.abc import Callable
 import numpy as np
 
 Embedder = Callable[[list[np.ndarray]], np.ndarray]
-DINO_SIZE = 224                      # a multiple of the 14 px patch
+DINO_SIZE = 224  # a multiple of the 14 px patch
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
 
@@ -32,9 +32,10 @@ def yolo_embedder(classifier, batch: int = 64, device: str | None = "cpu") -> Em
     def embed(crops: list[np.ndarray]) -> np.ndarray:
         out = []
         for i in range(0, len(crops), batch):
-            vectors = classifier.embed(crops[i:i + batch], device=device, verbose=False)
+            vectors = classifier.embed(crops[i : i + batch], device=device, verbose=False)
             out.extend(v.detach().cpu().numpy().ravel() for v in vectors)
         return np.asarray(out, dtype=np.float32)
+
     return embed
 
 
@@ -50,10 +51,16 @@ def dinov2_embedder(variant: str = "dinov2_vits14", batch: int = 32) -> Embedder
         out = []
         with torch.inference_mode():
             for i in range(0, len(crops), batch):
-                x = torch.from_numpy(np.stack(crops[i:i + batch])).permute(0, 3, 1, 2).float() / 255
-                x = F.interpolate(x, size=(DINO_SIZE, DINO_SIZE), mode="bilinear", align_corners=False)
+                x = (
+                    torch.from_numpy(np.stack(crops[i : i + batch])).permute(0, 3, 1, 2).float()
+                    / 255
+                )
+                x = F.interpolate(
+                    x, size=(DINO_SIZE, DINO_SIZE), mode="bilinear", align_corners=False
+                )
                 out.append(model((x - mean) / std).numpy())
         return np.concatenate(out).astype(np.float32) if out else np.zeros((0, 384), np.float32)
+
     return embed
 
 
@@ -63,7 +70,7 @@ def resnet50_embedder(batch: int = 32) -> Embedder:
     from torchvision.models import ResNet50_Weights, resnet50
 
     model = resnet50(weights=ResNet50_Weights.IMAGENET1K_V2).eval()
-    model.fc = torch.nn.Identity()          # the 2048-d pooled features
+    model.fc = torch.nn.Identity()  # the 2048-d pooled features
     mean = torch.tensor(IMAGENET_MEAN).view(1, 3, 1, 1)
     std = torch.tensor(IMAGENET_STD).view(1, 3, 1, 1)
 
@@ -71,10 +78,16 @@ def resnet50_embedder(batch: int = 32) -> Embedder:
         out = []
         with torch.inference_mode():
             for i in range(0, len(crops), batch):
-                x = torch.from_numpy(np.stack(crops[i:i + batch])).permute(0, 3, 1, 2).float() / 255
-                x = F.interpolate(x, size=(DINO_SIZE, DINO_SIZE), mode="bilinear", align_corners=False)
+                x = (
+                    torch.from_numpy(np.stack(crops[i : i + batch])).permute(0, 3, 1, 2).float()
+                    / 255
+                )
+                x = F.interpolate(
+                    x, size=(DINO_SIZE, DINO_SIZE), mode="bilinear", align_corners=False
+                )
                 out.append(model((x - mean) / std).numpy())
         return np.concatenate(out).astype(np.float32) if out else np.zeros((0, 2048), np.float32)
+
     return embed
 
 

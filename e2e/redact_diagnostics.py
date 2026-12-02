@@ -21,7 +21,10 @@ REDACTED = "[redacted]"
 PATTERNS = [
     re.compile(r"(ase_session=)[^;\s\"\\]+"),
     re.compile(r"(\"(?:csrf_token|password)\"\s*:\s*\")[^\"]*"),
-    re.compile(r"(\"name\"\s*:\s*\"(?:ase_session|x-csrf-token)\"\s*,\s*\"value\"\s*:\s*\")[^\"]*", re.IGNORECASE),
+    re.compile(
+        r"(\"name\"\s*:\s*\"(?:ase_session|x-csrf-token)\"\s*,\s*\"value\"\s*:\s*\")[^\"]*",
+        re.IGNORECASE,
+    ),
     re.compile(r"(\"x-csrf-token\"\s*:\s*\")[^\"]*", re.IGNORECASE),
 ]
 
@@ -47,7 +50,9 @@ def redact_zip(path: Path, secrets: list[str]) -> None:
 
 
 def main(folders: list[str]) -> None:
-    secrets = [line for line in SECRETS.read_text().splitlines() if line] if SECRETS.is_file() else []
+    secrets = (
+        [line for line in SECRETS.read_text().splitlines() if line] if SECRETS.is_file() else []
+    )
     for folder in folders:
         for path in Path(folder).rglob("*"):
             if path.suffix == ".zip":
