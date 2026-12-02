@@ -43,6 +43,6 @@ test('refuses a file that is not an image before uploading it', async ({ page })
     name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a tablet'),
   })
 
-  await expect(page.getByRole('alert')).toHaveText('Only PNG or JPG allowed')
+  await expect(page.getByRole('alert')).toHaveText('Only PNG or JPEG images can be analysed.')
   expect(uploaded).toBe(false)
 })

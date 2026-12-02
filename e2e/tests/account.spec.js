@@ -14,9 +14,11 @@ test('signs up, logs out and logs back in to the same profile', async ({ page, a
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(account.username)
   await expect(page.getByText(account.email)).toBeVisible()
 
-  await page.locator('header').getByRole('button', { name: 'Log out' }).click()
+  // Logging out lives in the account menu of the top bar.
+  await page.getByTestId('account-menu').click()
+  await page.getByTestId('logout').click()
   await expect(page).toHaveURL(/\/login$/)
-  await expect(page.locator('header').getByRole('link', { name: 'Login' })).toBeVisible()
+  await expect(page.locator('header').getByRole('link', { name: 'Log in' })).toBeVisible()
   // The session is gone on the server too: the profile asks to log in again.
   await page.goto('/profile')
   await expect(page).toHaveURL(/\/login\?redirect=/)
