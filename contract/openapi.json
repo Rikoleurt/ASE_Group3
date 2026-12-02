@@ -11955,7 +11955,7 @@
     },
     "/queues/disagreement": {
       "get": {
-        "description": "Tablets where the scholars' reading differs most from the model's (from the offline run)\nor from the tablet's accepted edition, most disagreement first.",
+        "description": "Tablets where the scholars' reading differs most from the model's (from the offline run)\nor from the tablet's accepted edition: most places that differ first, then the largest share.",
         "operationId": "disagreement_queues_disagreement_get",
         "parameters": [
           {
