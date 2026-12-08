@@ -113,7 +113,7 @@ describe('saving the difference', () => {
 
 describe('Box editor', () => {
   function render(props = {}) {
-    wrapper = mount(BoxEditor, { props: { imageUrl: '/t.png', boxes: COPY.boxes, ...props } })
+    wrapper = mount(BoxEditor, { attachTo: document.body, props: { imageUrl: '/t.png', boxes: COPY.boxes, ...props } })
     return wrapper
   }
 
@@ -121,6 +121,7 @@ describe('Box editor', () => {
     render()
     const first = wrapper.findAll('[data-testid="edit-box"]')[0]
     await pointer(first, 'pointerdown', 150, 120)
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="box-editor"]').element)
     expect(wrapper.emitted('select')[0]).toEqual([1])
     expect(wrapper.emitted('begin')).toHaveLength(1)
     await pointer(wrapper.get('[data-testid="box-editor"]'), 'pointermove', 250, 200)
@@ -130,6 +131,27 @@ describe('Box editor', () => {
     expect(moved.y).toBeCloseTo(0.2)
     await pointer(wrapper.get('[data-testid="box-editor"]'), 'pointerup', 250, 200)
     expect(wrapper.emitted('end')).toHaveLength(1)
+  })
+
+  it('shows just the four corner handles on the box being edited', async () => {
+    render({ selectedId: 1, badges: { 1: 3, 2: 5 } })
+    const handles = () => wrapper.findAll('[data-testid^="handle-"]')
+    expect(handles().map((handle) => [
+      handle.attributes('data-testid'), handle.element.style.left, handle.element.style.top,
+    ])).toEqual([
+      ['handle-nw', '10%', '10%'], ['handle-ne', '20%', '10%'],
+      ['handle-sw', '10%', '20%'], ['handle-se', '20%', '20%'],
+    ])
+    const selected = wrapper.get('[aria-pressed="true"]')
+    expect(selected.attributes('data-id')).toBe('1')
+    expect(selected.classes()).not.toContain('selected')
+    const badges = () => wrapper.findAll('[data-testid="glyph-badge"]').map((badge) => badge.text())
+    expect(badges()).toEqual(['5'])
+    await wrapper.setProps({ selectedId: 2 })
+    expect(badges()).toEqual(['3'])
+    await wrapper.setProps({ selectedId: null })
+    expect(handles()).toHaveLength(0)
+    expect(badges()).toEqual(['3', '5'])
   })
 
   it('resizes from a corner, keeping the opposite corner still', async () => {

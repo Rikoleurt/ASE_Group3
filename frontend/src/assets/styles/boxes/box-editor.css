@@ -4,6 +4,7 @@ rect {
 
 .editor {
   touch-action: none; /* dragging a box must not scroll the page on touch screens */
+  -webkit-tap-highlight-color: transparent;
 }
 
 .editor.drawing {

@@ -34,9 +34,11 @@ const emit = defineEmits([
 ])
 
 const SURFACE = ref(null)
+const SELECTED = computed(() => props.boxes.find((box) => box.id === props.selectedId) ?? null)
+const EDITED_BOX = computed(() => !props.readOnly && props.mode === 'select' ? SELECTED.value : null)
 const BADGES = computed(() =>
   props.boxes
-    .filter((box) => props.badges[box.id])
+    .filter((box) => props.badges[box.id] && box.id !== EDITED_BOX.value?.id)
     .map((box) => ({ key: box.id, box: box.box, count: props.badges[box.id] })),
 )
 const DRAFT = ref(null) // the box being drawn
@@ -48,8 +50,6 @@ const CORNERS = [
   { key: 'se', x: 1, y: 1, cursor: 'nwse-resize' },
 ]
 let gesture = null
-
-const SELECTED = computed(() => props.boxes.find((box) => box.id === props.selectedId) ?? null)
 
 function colour(box) {
   const sign = props.roles[box.id]
@@ -98,6 +98,9 @@ function startMove(event, box) {
     return
   }
   event.stopPropagation()
+  // Keep keyboard shortcuts on the editor without a native focus ring around the SVG box.
+  event.preventDefault()
+  SURFACE.value.focus({ preventScroll: true })
   emit('select', box.id)
   gesture = { kind: 'move', id: box.id, from: point(event), box: { ...box.box } }
   emit('begin')
@@ -236,7 +239,7 @@ const pct = (value) => value * 100
         data-testid="edit-box"
         :data-id="box.id"
         :class="{
-          selected: box.id === selectedId,
+          selected: box.id === selectedId && !EDITED_BOX,
           changed: box.changed || box.id < 0,
           unnamed: !box.sign,
         }"
@@ -275,15 +278,15 @@ const pct = (value) => value * 100
       />
     </svg>
     <GlyphBadges :items="BADGES" />
-    <template v-if="SELECTED && !readOnly && mode === 'select'">
+    <template v-if="EDITED_BOX">
       <span
         v-for="corner in CORNERS"
         :key="corner.key"
         class="handle"
         :data-testid="`handle-${corner.key}`"
         :style="{
-          left: `${pct(SELECTED.box.x + corner.x * SELECTED.box.w)}%`,
-          top: `${pct(SELECTED.box.y + corner.y * SELECTED.box.h)}%`,
+          left: `${pct(EDITED_BOX.box.x + corner.x * EDITED_BOX.box.w)}%`,
+          top: `${pct(EDITED_BOX.box.y + corner.y * EDITED_BOX.box.h)}%`,
           cursor: corner.cursor,
         }"
         @pointerdown="startResize($event, corner)"
