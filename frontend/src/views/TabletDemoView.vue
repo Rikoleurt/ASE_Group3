@@ -3,30 +3,43 @@ import { computed, onMounted, ref } from 'vue'
 import TabletOverlay from '../components/analysis/TabletOverlay.vue'
 import GlyphOccurrencesPane from '../components/glyphs/GlyphOccurrencesPane.vue'
 
-const tablet = ref({ imageUrl: '/api/tablet-demo/ht13?annotated=false' })
-const symbols = ref([
-  { id: 1, label: 'ha', confidence: 72, imageUrl: '', box: { x: 0.12, y: 0.1, w: 0.14, h: 0.08 } },
-  { id: 2, label: 'lo', confidence: 15, imageUrl: '', box: { x: 0.32, y: 0.1, w: 0.12, h: 0.1 } },
-  { id: 3, label: 'sa', confidence: 99, imageUrl: '', box: { x: 0.55, y: 0.1, w: 0.14, h: 0.12 } },
-  { id: 4, label: 'es', confidence: 98, imageUrl: '', box: { x: 0.15, y: 0.4, w: 0.14, h: 0.08 } },
-  { id: 5, label: 'an', confidence: 93, imageUrl: '', box: { x: 0.4, y: 0.4, w: 0.12, h: 0.1 } },
-  { id: 6, label: 'en', confidence: 56, imageUrl: '', box: { x: 0.65, y: 0.4, w: 0.14, h: 0.12 } },
-])
+const slug = 'HT-13'
+const imageUrl = '/api/tablet-demo/ht13?annotated=false'
+const imageFailed = ref(false)
 const predictions = ref([])
 const activeId = ref(null)
-const loading = ref(false)
-const error = ref('')
+const predictionsLoading = ref(false)
+const predictionError = ref('')
 const imageLoaded = ref(false)
 
-// Clicking a detected box opens the other-tablets pane for the sign the reader chose.
+const reading = ref(null)
+const readingError = ref('')
+const fractionSigns = ref(null)
+const picked = ref(null)
+
+// Both panels open the same occurrence list, using the selected drawing or model crop.
 const selection = computed(() => {
+  const fraction = picked.value
+  if (fraction) {
+    return {
+      sign: fraction.transcribed.sign,
+      candidates: [fraction.transcribed, ...fraction.guesses],
+      reference: { tablet: slug, position: fraction.position },
+    }
+  }
   const symbol = predictions.value.find((item) => item.id === activeId.value)
   const sign = symbol?.candidates?.[0]?.sign
   return sign ? { sign, candidates: symbol.candidates, crop: symbol.imageUrl || null } : null
 })
 
-function select(symbol) {
+function selectPrediction(symbol) {
+  picked.value = null
   activeId.value = symbol.id
+}
+
+function selectFraction(sign) {
+  activeId.value = null
+  picked.value = sign
 }
 
 // The predictions as the Analysis page's overlay draws them: one box per sign, coloured by
@@ -62,13 +75,13 @@ async function loadCharacters() {
 }
 
 async function loadPredictions() {
-  if (loading.value) return
-  loading.value = true
-  error.value = ''
+  if (predictionsLoading.value) return
+  predictionsLoading.value = true
+  predictionError.value = ''
   try {
     const response = await fetch('/api/tablet-demo/ht13/predictions')
     if (!response.ok) {
-      error.value = 'Predictions could not be loaded. Please try again.'
+      predictionError.value = 'Predictions could not be loaded. Please try again.'
       return
     }
     const data = await response.json()
@@ -77,42 +90,94 @@ async function loadPredictions() {
     }))
     loadCharacters()
   } catch {
-    error.value = 'Unable to reach the server. Check your connection and try again.'
+    predictionError.value = 'Unable to reach the server. Check your connection and try again.'
   } finally {
-    loading.value = false
+    predictionsLoading.value = false
   }
 }
 
-function confidenceClass(confidence) {
-  if (confidence >= 90) return 'text-better'
-  if (confidence >= 60) return 'text-caution'
-  return 'text-worse'
+const VERDICTS = {
+  BALANCED: { text: 'Balances', class: 'text-better' },
+  OVERFULL: { text: 'Does not balance', class: 'text-worse' },
+  ERROR_NO_DAMAGE: { text: 'Does not balance', class: 'text-worse' },
+  IMPOSSIBLE: { text: 'Cannot balance', class: 'text-worse' },
 }
 
-function learnMore(symbol) {
-  console.log('Placeholder for learn more operation', symbol.label)
+const UNICODE_FRACTIONS = {
+  '1/2': '½', '1/3': '⅓', '2/3': '⅔', '1/4': '¼', '3/4': '¾', '1/5': '⅕', '2/5': '⅖',
+  '1/6': '⅙', '1/8': '⅛', '1/10': '⅒',
 }
 
-onMounted(loadPredictions)
+// "261/2" -> "130½", "-1/2" -> "−½"
+function formatValue(value) {
+  if (value === null || value === undefined) return '?'
+  const negative = value.startsWith('-')
+  const [num, den] = value.replace('-', '').split('/').map(Number)
+  if (!den) return (negative ? '−' : '') + num
+  const whole = Math.floor(num / den)
+  const rest = `${num % den}/${den}`
+  const part = UNICODE_FRACTIONS[rest] || rest
+  return (negative ? '−' : '') + (whole ? `${whole}${part}` : part)
+}
+
+function verdictOf(section) {
+  return VERDICTS[section.verdict] || { text: section.verdict, class: 'text-caution' }
+}
+
+function tokenClass(token) {
+  if (token.kind === 'number') return 'font-bold'
+  if (token.kind === 'fraction') return 'font-bold text-accent'
+  if (token.kind === 'damage') return 'text-ink/80'
+  return ''
+}
+
+const damagedLines = computed(() =>
+  (reading.value?.sections || []).flatMap((s) => s.entries.filter((e) => e.quantity.damaged).map((e) => e.line)),
+)
+
+async function getJson(url) {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
+}
+
+async function loadReading() {
+  try {
+    reading.value = await getJson(`/api/tablets/${slug}/reading`)
+  } catch {
+    readingError.value = 'The tablet reading could not be loaded. Check that the backend is running.'
+    return
+  }
+  try {
+    fractionSigns.value = await getJson(`/api/tablets/${slug}/fraction-signs`)
+  } catch {
+    fractionSigns.value = { available: false, signs: [] }
+  }
+}
+
+onMounted(() => {
+  loadPredictions()
+  loadReading()
+})
 </script>
 
 <template>
   <main class="flex flex-col gap-6 p-6 md:h-[calc(100vh-60px)] md:flex-row">
-    
+
     <section class="md:w-1/3 md:overflow-y-auto">
       <div class="relative">
         <TabletOverlay
-          v-if="tablet.imageUrl"
+          v-if="!imageFailed"
           :signs="imageLoaded ? overlaySigns : []"
           :formulas="[]"
           :selected-id="activeId"
-          @select="select"
+          @select="selectPrediction"
         >
           <img
-            :src="tablet.imageUrl"
+            :src="imageUrl"
             alt="HT13 tablet"
             @load="imageLoaded = true"
-            @error="tablet.imageUrl = ''; imageLoaded = false"
+            @error="imageFailed = true"
             class="block w-full"
           />
         </TabletOverlay>
@@ -123,55 +188,149 @@ onMounted(loadPredictions)
         >
           There was an issue loading the tablet image.
         </div>
-
       </div>
-      <p v-if="loading" role="status">Loading predictions…</p>
-      <template v-else-if="error">
-        <p role="alert">{{ error }}</p>
+      <p v-if="predictionsLoading" role="status">Loading predictions…</p>
+      <template v-else-if="predictionError">
+        <p role="alert">{{ predictionError }}</p>
         <button type="button" @click="loadPredictions">Try again</button>
       </template>
       <p v-else-if="!predictions.length" role="status">No detections found on HT13.</p>
-      <RouterLink to="/tablet-reading" class="mt-3 inline-block font-bold underline hover:text-accent">
-        Read this tablet: transcription and arithmetic check
-      </RouterLink>
     </section>
 
     <div class="hidden w-0.5 bg-ink md:block" />
 
-    <section class="rounded-3xl bg-card p-6 md:flex-1 md:overflow-y-auto">
-      <ul class="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-3">
-        <li
-          v-for="symbol in symbols"
-          :key="symbol.id"
-          class="text-sm"
-        >
-          <div class="mb-2 h-40 overflow-hidden rounded bg-page">
-            <img
-              v-if="symbol.imageUrl"
-              :src="symbol.imageUrl"
-              class="h-full w-full object-contain"
-            />
-            <div v-else class="flex h-full w-full items-center justify-center p-4 text-center text-ink/80">
-              There was an issue loading the symbol image.
-            </div>
-          </div>
+    <section class="flex flex-col gap-6 md:min-w-0 md:flex-1 md:overflow-y-auto">
+      <p v-if="!reading && !readingError" role="status">Reading the tablet…</p>
+      <p v-else-if="readingError" role="alert" class="rounded-3xl bg-card p-6 text-confidence-low">{{ readingError }}</p>
 
-          <p class="font-bold">Symbol: {{ symbol.label }}</p>
-          <p class="font-bold">
-            Confidence:
-            <span :class="confidenceClass(symbol.confidence)">
-              {{ symbol.confidence }}
-            </span>%
+      <template v-if="reading">
+        <header class="rounded-3xl bg-card p-6">
+          <h1 class="text-3xl font-bold">{{ reading.id }}</h1>
+          <p class="mt-1 text-ink/80">
+            {{ [reading.site, reading.period, reading.scribe].filter(Boolean).join(' · ') }}
           </p>
-          <button
-            type="button"
-            class="cursor-pointer font-bold underline hover:text-accent"
-            @click="learnMore(symbol)"
+          <a v-if="reading.url" :href="reading.url" target="_blank" rel="noopener" class="mt-2 inline-block underline hover:text-accent">
+            View on lineara.eu
+          </a>
+        </header>
+
+        <section class="rounded-3xl bg-card p-6" aria-labelledby="transcription-title">
+          <h2 id="transcription-title" class="text-xl font-bold">Transcription</h2>
+          <ol class="mt-4 space-y-1 font-mono">
+            <li v-for="line in reading.lines" :key="line.number" data-testid="line" class="flex gap-3">
+              <span class="w-6 shrink-0 text-right text-ink/80">{{ line.number }}</span>
+              <span class="flex flex-wrap gap-x-2">
+                <span
+                  v-for="(token, i) in line.tokens.filter((t) => t.kind !== 'divider')"
+                  :key="i"
+                  :class="tokenClass(token)"
+                  :title="token.kind === 'fraction' && token.value ? `${token.text} = ${formatValue(token.value)}` : undefined"
+                >{{ token.text }}</span>
+              </span>
+            </li>
+          </ol>
+          <p class="mt-3 text-sm text-ink/80">
+            Syllables as read by SigLA; numbers in bold; fraction signs in colour; [ ] marks a break in the clay.
+          </p>
+        </section>
+
+        <section
+          v-for="(section, index) in reading.sections"
+          :key="index"
+          class="rounded-3xl bg-card p-6"
+          aria-labelledby="arithmetic-title"
+        >
+          <h2 id="arithmetic-title" class="text-xl font-bold">Arithmetic check</h2>
+          <table class="mt-4 w-full text-left">
+            <thead>
+              <tr class="text-ink/80">
+                <th class="py-1 font-normal">Line</th>
+                <th class="py-1 font-normal">Word</th>
+                <th class="py-1 text-right font-normal">Amount</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-ink/10">
+              <tr v-for="entry in section.entries" :key="entry.line">
+                <td class="py-1">{{ entry.line }}</td>
+                <td class="py-1">{{ entry.word || '—' }}</td>
+                <td class="py-1 text-right">
+                  {{ formatValue(entry.quantity.value) }}<span v-if="entry.quantity.damaged" class="text-ink/80"> (broken)</span>
+                </td>
+              </tr>
+              <tr class="font-bold">
+                <td class="py-1">{{ section.total.line }}</td>
+                <td class="py-1">{{ section.total.marker }} (total)</td>
+                <td class="py-1 text-right">{{ formatValue(section.total.quantity.value) }}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <p class="mt-4">
+            The entries add up to <strong>{{ formatValue(section.entries_value) }}</strong>; the scribe's total is
+            <strong>{{ formatValue(section.total.quantity.value) }}</strong>.
+          </p>
+          <p class="mt-2 text-lg font-bold" data-testid="verdict">
+            <span :class="verdictOf(section).class">{{ verdictOf(section).text }}</span>
+            <span v-if="section.residual && section.residual !== '0'"> (off by {{ formatValue(section.residual) }})</span>
+          </p>
+          <p class="mt-1">{{ section.means }}</p>
+          <p v-if="damagedLines.length" class="mt-2 text-sm">
+            Line {{ damagedLines.join(', ') }} is broken, so its amount may be incomplete, but a break can only hide
+            more, never less.
+          </p>
+          <p
+            v-if="reading.upstream_arithmetic && section.verdict !== 'BALANCED' && section.integer_sum === section.total.quantity.integer"
+            class="mt-2 text-sm"
           >
-            Learn More
-          </button>
-        </li>
-      </ul>
+            lineara.eu reports “{{ reading.upstream_arithmetic.detail }}”: it checks whole numbers only, so it misses
+            that the fraction signs do not add up.
+          </p>
+          <p class="mt-3 text-sm text-ink/80">Fraction values from Corazza et al. (2021).</p>
+        </section>
+
+        <section class="rounded-3xl bg-card p-6" aria-labelledby="fractions-title">
+          <h2 id="fractions-title" class="text-xl font-bold">Fraction signs, identified by shape</h2>
+          <p class="mt-2 text-sm">
+            Each fraction sign's drawing is compared with
+            {{ fractionSigns?.references || 'every' }} drawings from other tablets, with no training. This was measured
+            at 88% correct on fraction signs, so only fraction signs are attempted.
+          </p>
+
+          <p v-if="!fractionSigns" role="status" class="mt-4">Comparing shapes…</p>
+          <p v-else-if="!fractionSigns.available" class="mt-4">
+            Sign drawings are not downloaded yet. Run <code>python -m la.cli images</code> in
+            <code>fraction-solver/</code> to enable this.
+          </p>
+          <ul v-else class="mt-4 grid grid-cols-2 gap-6 lg:grid-cols-3">
+            <li v-for="sign in fractionSigns.signs" :key="sign.position" data-testid="fraction-sign" class="text-sm">
+              <div class="mb-2 flex h-32 items-center justify-center rounded bg-white p-2">
+                <img :src="`/api${sign.image}`" :alt="`Fraction sign at position ${sign.position}`" class="max-h-full max-w-full" />
+              </div>
+              <p class="font-bold">
+                Best match: {{ sign.guesses[0]?.label }}
+                <span :class="sign.correct ? 'text-better' : 'text-worse'">
+                  {{ sign.correct ? '✓ matches' : '✗ differs from' }} transcription ({{ sign.transcribed.label }})
+                </span>
+              </p>
+              <p class="text-ink/80">Next: {{ sign.guesses.slice(1).map((g) => g.label).join(', ') }}</p>
+              <button
+                v-if="sign.transcribed.sign"
+                type="button"
+                class="mt-1 cursor-pointer font-bold underline hover:text-accent"
+                :aria-pressed="picked === sign"
+                @click="selectFraction(sign)"
+              >
+                Find on other tablets
+              </button>
+            </li>
+          </ul>
+        </section>
+
+        <p class="text-xs text-ink/80">
+          {{ reading.credit.text }}
+          <a :href="reading.credit.url" target="_blank" rel="noopener" class="underline">{{ reading.credit.licence }}</a>.
+        </p>
+      </template>
     </section>
   </main>
   <GlyphOccurrencesPane :selection="selection" class="mx-6 mb-6" />

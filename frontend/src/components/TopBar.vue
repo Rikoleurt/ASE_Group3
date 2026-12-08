@@ -1,7 +1,4 @@
 <script setup>
-// The top bar: the main pages in one row, the two HT 13 demo pages under "Demos", and
-// everything about your account (shared copies, review, admin, profile, log out) under the
-// profile button, so the bar fits on one line.
 import NotificationBell from './NotificationBell.vue'
 import { SHOW_ACTIVITY } from '../state/preferences'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -12,7 +9,7 @@ const route = useRoute()
 const router = useRouter()
 const loggingOut = ref(false)
 const logoutError = ref('')
-const OPEN = ref(null) // 'demos', 'account' or null
+const accountOpen = ref(false)
 const BAR = ref(null)
 
 onMounted(() => loadSession().catch(() => {}))
@@ -23,7 +20,7 @@ async function logout() {
     logoutError.value = ''
     try {
         await logoutSession()
-        OPEN.value = null
+        accountOpen.value = false
         await router.push('/login')
     } catch {
         logoutError.value = 'Unable to log out. Please try again.'
@@ -32,16 +29,12 @@ async function logout() {
     }
 }
 
-function toggle(menu) {
-    OPEN.value = OPEN.value === menu ? null : menu
-}
-
 // A menu closes on a click elsewhere, on Escape, and when the page changes.
 function closeOutside(event) {
-    if (OPEN.value && !BAR.value?.contains(event.target)) OPEN.value = null
+    if (accountOpen.value && !BAR.value?.contains(event.target)) accountOpen.value = false
 }
 function closeOnEscape(event) {
-    if (event.key === 'Escape') OPEN.value = null
+    if (event.key === 'Escape') accountOpen.value = false
 }
 onMounted(() => {
     document.addEventListener('click', closeOutside)
@@ -51,7 +44,7 @@ onBeforeUnmount(() => {
     document.removeEventListener('click', closeOutside)
     document.removeEventListener('keydown', closeOnEscape)
 })
-watch(() => route.fullPath, () => { OPEN.value = null })
+watch(() => route.fullPath, () => { accountOpen.value = false })
 
 const avatarUrl = ''
 const pageLinks = [
@@ -63,11 +56,6 @@ const pageLinks = [
     {to: '/benchmarks', label: 'Benchmarks', icon: 'chart'},
     {to: '/tutorials', label: 'Tutorials', icon: 'play'},
 ]
-const demoLinks = [
-    {to: '/tablet-demo', label: 'Tablet demo (HT 13)'},
-    {to: '/tablet-reading', label: 'Tablet reading (HT 13)'},
-]
-
 const linkClass = 'inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 whitespace-nowrap hover:underline focus-visible:underline'
 const activeClass = 'font-bold underline max-sm:rounded-lg max-sm:bg-black/10' // icons only on phones: a tint marks the page
 const menuClass = 'absolute right-0 top-full z-40 mt-2 min-w-48 rounded-xl bg-card py-2 shadow-lg ring-1 ring-ink/10'
@@ -117,22 +105,7 @@ const itemClass = 'block whitespace-nowrap px-4 py-1.5 hover:bg-bar focus-visibl
                 </span>
             </RouterLink>
 
-            <div class="relative">
-                <button
-                    type="button"
-                    :class="[linkClass, 'cursor-pointer', { 'font-bold underline': demoLinks.some((link) => route.path === link.to) }]"
-                    :aria-expanded="OPEN === 'demos'"
-                    aria-haspopup="true"
-                    data-testid="demos-menu"
-                    @click="toggle('demos')">
-                    Demos <span aria-hidden="true">▾</span>
-                </button>
-                <div v-show="OPEN === 'demos'" :class="[menuClass, 'left-0 right-auto']">
-                    <RouterLink v-for="link in demoLinks" :key="link.to" :to="link.to" :class="itemClass" exact-active-class="font-bold">
-                        {{ link.label }}
-                    </RouterLink>
-                </div>
-            </div>
+            <RouterLink to="/tablet-demo" :class="linkClass" :active-class="activeClass">Demo</RouterLink>
         </nav>
 
         <div class="flex shrink-0 items-center gap-4">
@@ -147,11 +120,11 @@ const itemClass = 'block whitespace-nowrap px-4 py-1.5 hover:bg-bar focus-visibl
                 <button
                     type="button"
                     class="flex cursor-pointer items-center gap-2 rounded-full pr-1 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
-                    :aria-expanded="OPEN === 'account'"
+                    :aria-expanded="accountOpen"
                     aria-haspopup="true"
                     :aria-label="`Account menu for ${sessionUser.username}`"
                     data-testid="account-menu"
-                    @click="toggle('account')">
+                    @click="accountOpen = !accountOpen">
                     <span class="block h-10 w-10 overflow-hidden rounded-full bg-card">
                         <!-- TODO: Do we want profile pictures to fetch from be or just have a placeholder? -->
                         <img v-if="avatarUrl" :src="avatarUrl" alt="" class="h-full w-full object-cover" />
@@ -159,7 +132,7 @@ const itemClass = 'block whitespace-nowrap px-4 py-1.5 hover:bg-bar focus-visibl
                     <span class="hidden whitespace-nowrap sm:inline">{{ sessionUser.username }}</span>
                     <span aria-hidden="true">▾</span>
                 </button>
-                <div v-show="OPEN === 'account'" :class="menuClass">
+                <div v-show="accountOpen" :class="menuClass">
                     <RouterLink to="/profile" :class="itemClass" exact-active-class="font-bold">Profile</RouterLink>
                     <RouterLink to="/shared" :class="itemClass" exact-active-class="font-bold">Shared with me</RouterLink>
                     <RouterLink to="/queues" :class="itemClass" exact-active-class="font-bold" data-testid="menu-queues">Work queues</RouterLink>

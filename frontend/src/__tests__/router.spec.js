@@ -10,6 +10,11 @@ describe('Router', () => {
     }
   }, 30_000) // compiles every page on first import, which takes several seconds
 
+  it('serves both HT 13 panels on the demo route', () => {
+    expect(router.resolve('/tablet-demo').name).toBe('tablet-demo')
+    expect(router.getRoutes().some((route) => route.path === '/tablet-reading')).toBe(false)
+  })
+
   it('serves the Analysis upload page', () => {
     expect(router.resolve('/analysis').name).toBe('analysis')
   })

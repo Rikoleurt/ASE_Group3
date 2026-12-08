@@ -33,7 +33,6 @@ describe('App navigation', () => {
         { path: '/login', component: LoginView },
         { path: '/profile', component: ProfileView },
         { path: '/profile/history', component: { template: '<p>History</p>' } },
-        { path: '/tablet-reading', component: { template: '<p>Reading</p>' } },
       ],
     })
     await router.push('/login')

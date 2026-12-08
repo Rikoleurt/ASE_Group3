@@ -35,7 +35,7 @@ async function render(session) {
 const visible = (selector) => wrapper.get(selector).isVisible()
 
 describe('Top bar', () => {
-  it('lists each main page once, and the HT 13 demos under a menu', async () => {
+  it('links directly to each main page and the HT 13 demo', async () => {
     await render(null)
     const main = wrapper.findAll('nav[aria-label="Main"] > a').map((a) => a.attributes('href'))
     expect(main).toEqual([
@@ -46,11 +46,9 @@ describe('Top bar', () => {
       '/community',
       '/benchmarks',
       '/tutorials',
+      '/tablet-demo',
     ])
-    expect(wrapper.find('a[href="/tablet-demo"]').isVisible()).toBe(false)
-    await wrapper.get('[data-testid="demos-menu"]').trigger('click')
     expect(visible('a[href="/tablet-demo"]')).toBe(true)
-    expect(wrapper.get('[data-testid="demos-menu"]').attributes('aria-expanded')).toBe('true')
     expect(wrapper.text()).toContain('Log in')
     expect(wrapper.find('[data-testid="account-menu"]').exists()).toBe(false)
   })
@@ -72,17 +70,17 @@ describe('Top bar', () => {
   })
 
   it('closes a menu on Escape, a click elsewhere, or a page change', async () => {
-    const router = await render(null)
-    const menu = () => wrapper.get('[data-testid="demos-menu"]').attributes('aria-expanded')
-    await wrapper.get('[data-testid="demos-menu"]').trigger('click')
+    const router = await render({ user: { id: 1, username: 'dev' }, csrf_token: 'c' })
+    const menu = () => wrapper.get('[data-testid="account-menu"]').attributes('aria-expanded')
+    await wrapper.get('[data-testid="account-menu"]').trigger('click')
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
     expect(menu()).toBe('false')
-    await wrapper.get('[data-testid="demos-menu"]').trigger('click')
+    await wrapper.get('[data-testid="account-menu"]').trigger('click')
     document.body.click()
     await flushPromises()
     expect(menu()).toBe('false')
-    await wrapper.get('[data-testid="demos-menu"]').trigger('click')
+    await wrapper.get('[data-testid="account-menu"]').trigger('click')
     await router.push('/tablets')
     await flushPromises()
     expect(menu()).toBe('false')
