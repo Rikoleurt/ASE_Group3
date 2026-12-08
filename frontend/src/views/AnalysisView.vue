@@ -207,7 +207,7 @@ onBeforeUnmount(revokePreview)
 
     <section v-else-if="STATUS === 'result'" class="flex flex-col gap-8 md:flex-row">
         <div class="md:w-1/2">
-            <TabletOverlay :signs="ANALYSIS.signs" :formulas="ANALYSIS.formulas" :selected-id="SELECTED?.id ?? null" :can-discuss="Boolean(ANALYSIS.analysis_id)" @select="selectSign" @discuss="openSymbolDiscussion">
+            <TabletOverlay :signs="VISIBLE" :formulas="ANALYSIS.formulas" :selected-id="SELECTED?.id ?? null" :can-discuss="Boolean(ANALYSIS.analysis_id)" @select="selectSign" @discuss="openSymbolDiscussion">
                 <img :src="PREVIEW_URL" :alt="FILENAME" class="w-full rounded-lg bg-white" />
             </TabletOverlay>
         </div>
