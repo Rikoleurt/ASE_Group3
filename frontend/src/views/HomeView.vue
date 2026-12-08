@@ -23,16 +23,16 @@ import WelcomeTour from '../components/WelcomeTour.vue'
     <section class="flex flex-col items-center gap-3">
       <h2 class="text-xl font-bold">Information</h2>
       <p class="max-w-2xl leading-relaxed">
-        We will be soon implementing some features to allow users to upload their own data, make predictions
-        with our model and their own tablets, analyze their tablets and translate them into the known
-        interpretation of the Linear A language.
+        The tutorial is out now! Check it out <RouterLink to="/tutorials">here</RouterLink>.
       </p>
     </section>
 
     <section class="flex flex-col items-center gap-3">
-      <h2 class="text-xl font-bold">How does it work?</h2>
+      <h2 class="text-xl font-bold">About the project</h2>
       <p class="max-w-2xl leading-relaxed">
-        A trained model will be soon predicting your tablets!
+        The project is based on the Linear A language (see <a>https://lineara.eu/</a>), a language from the island of Crete that hasn't been deciphered yet.
+        We trained a pattern recognition model that can recognize Linear A tablets and characters. The model generates bounding boxes around the characters of a tablet.
+        It gives a confidence score and a possible pronunciation. Our project includes multiple features such as tablet analysis, community forum or tablet edition.
       </p>
     </section>
 
