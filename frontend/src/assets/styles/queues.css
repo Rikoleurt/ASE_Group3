@@ -1,0 +1,13 @@
+@reference "../main.css";
+
+.queue-row {
+  @apply flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3;
+}
+
+.queue-tablet {
+  @apply inline-flex min-h-10 w-28 items-center font-semibold underline;
+}
+
+.queue-action {
+  @apply inline-flex min-h-10 items-center rounded border border-ink/30 px-3 py-1.5 text-sm hover:bg-ink/5;
+}

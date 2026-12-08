@@ -158,7 +158,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="mx-auto max-w-5xl px-6 py-10">
+  <main class="page-layout max-w-5xl">
     <h1 class="text-3xl font-bold">Community</h1>
     <p class="mt-2 text-ink/80">
       Explore shared tablets and symbols, and discuss the model’s readings.

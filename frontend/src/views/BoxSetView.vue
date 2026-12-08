@@ -19,7 +19,6 @@ import MarksPanel from '../components/boxes/MarksPanel.vue'
 import ShortcutHelp from '../components/boxes/ShortcutHelp.vue'
 import ZoomFrame from '../components/boxes/ZoomFrame.vue'
 import { useCatalogue } from '../composables/useCatalogue'
-import '../components/analysis/linearA.css'
 
 const route = useRoute()
 const router = useRouter()
@@ -325,7 +324,7 @@ watch(() => route.params.id, load, { immediate: true })
 </script>
 
 <template>
-  <main class="mx-auto max-w-6xl px-6 py-10">
+  <main class="page-layout max-w-6xl">
     <RouterLink
       v-if="copy?.source.analysis_id && copy.permission === 'owner'"
       :to="`/profile/history/${copy.source.analysis_id}`"

@@ -14,7 +14,6 @@ import { majorityPicks, takeAllFrom } from '../components/versions/mergeDefaults
 import { STATUS_LABELS, VERSION_COLOURS, versionName } from '../components/versions/versions'
 import { useCatalogue } from '../composables/useCatalogue'
 import { sessionFetch } from '../state/session'
-import '../components/analysis/linearA.css'
 
 const route = useRoute()
 const router = useRouter()
@@ -155,7 +154,7 @@ async function create() {
 </script>
 
 <template>
-  <main class="mx-auto max-w-6xl px-6 py-10">
+  <main class="page-layout max-w-6xl">
     <RouterLink :to="`/tablets/${route.params.slug}`" class="underline"
       >← {{ RESULT?.tablet ?? route.params.slug.replaceAll('-', ' ') }}</RouterLink
     >

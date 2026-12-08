@@ -120,7 +120,7 @@ watch(() => props.analysisId, loadComments, { immediate: true })
         :maxlength="MAX_LENGTH"
         :disabled="submitting"
         rows="3"
-        class="w-full rounded-lg border border-ink/30 bg-white px-3 py-2.5 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
+        class="form-control"
         @keydown.ctrl.enter="submit"
         @keydown.meta.enter="submit"
       />

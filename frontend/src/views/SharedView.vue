@@ -40,7 +40,7 @@ onMounted(load)
 </script>
 
 <template>
-  <main class="mx-auto max-w-4xl px-6 py-10">
+  <main class="page-layout max-w-4xl">
     <h1 class="text-3xl font-bold">Shared with me</h1>
     <p class="mt-1 text-ink/80">Other people's corrected boxes that you can open.</p>
     <p v-if="LOADING" role="status" class="mt-6">Loading…</p>

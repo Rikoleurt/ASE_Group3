@@ -112,7 +112,7 @@ function compareLink(row) {
 </script>
 
 <template>
-  <main class="mx-auto max-w-6xl px-6 py-10">
+  <main class="page-layout max-w-6xl">
     <h1 class="text-3xl font-bold">Work queues</h1>
     <p class="mt-1 text-ink/80">
       Where your attention is most useful, with a link to the action each item needs.
@@ -202,12 +202,12 @@ function compareLink(row) {
           <li
             v-for="row in ITEMS"
             :key="row.slug"
-            class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3"
+            class="queue-row"
             data-testid="queue-row"
           >
             <RouterLink
               :to="`/tablets/${row.slug}`"
-              class="inline-flex min-h-10 w-28 items-center font-semibold underline"
+              class="queue-tablet"
               >{{ row.tablet }}</RouterLink
             >
             <span class="w-40 tabular-nums" :title="`${percent(row.score)} of the places differ`">
@@ -220,7 +220,7 @@ function compareLink(row) {
             </span>
             <RouterLink
               :to="compareLink(row)"
-              class="inline-flex min-h-10 items-center rounded border border-ink/30 px-3 py-1.5 text-sm hover:bg-ink/5"
+              class="queue-action"
               data-testid="queue-action"
               >Compare</RouterLink
             >
@@ -231,12 +231,12 @@ function compareLink(row) {
           <li
             v-for="row in ITEMS"
             :key="`${row.slug}-${row.id}`"
-            class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3"
+            class="queue-row"
             data-testid="queue-row"
           >
             <RouterLink
               :to="`/tablets/${row.slug}`"
-              class="inline-flex min-h-10 w-28 items-center font-semibold underline"
+              class="queue-tablet"
               >{{ row.tablet }}</RouterLink
             >
             <span class="w-40">
@@ -265,7 +265,7 @@ function compareLink(row) {
             </span>
             <RouterLink
               :to="{ path: `/tablets/${row.slug}`, query: { boxes: 'model' } }"
-              class="inline-flex min-h-10 items-center rounded border border-ink/30 px-3 py-1.5 text-sm hover:bg-ink/5"
+              class="queue-action"
               data-testid="queue-action"
               >Check</RouterLink
             >
@@ -276,7 +276,7 @@ function compareLink(row) {
           <li
             v-for="row in ITEMS"
             :key="row.id"
-            class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3"
+            class="queue-row"
             data-testid="queue-row"
           >
             <span class="w-56">
@@ -289,7 +289,7 @@ function compareLink(row) {
             >
             <RouterLink
               to="/review"
-              class="inline-flex min-h-10 items-center rounded border border-ink/30 px-3 py-1.5 text-sm hover:bg-ink/5"
+              class="queue-action"
               data-testid="queue-action"
               >Review</RouterLink
             >
@@ -300,12 +300,12 @@ function compareLink(row) {
           <li
             v-for="row in ITEMS"
             :key="row.slug"
-            class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3"
+            class="queue-row"
             data-testid="queue-row"
           >
             <RouterLink
               :to="`/tablets/${row.slug}`"
-              class="inline-flex min-h-10 w-28 items-center font-semibold underline"
+              class="queue-tablet"
               >{{ row.tablet }}</RouterLink
             >
             <span class="grow text-sm text-ink/80"
@@ -313,7 +313,7 @@ function compareLink(row) {
             >
             <RouterLink
               :to="`/tablets/${row.slug}`"
-              class="inline-flex min-h-10 items-center rounded border border-ink/30 px-3 py-1.5 text-sm hover:bg-ink/5"
+              class="queue-action"
               data-testid="queue-action"
               >Start an edition</RouterLink
             >
@@ -324,12 +324,12 @@ function compareLink(row) {
           <li
             v-for="row in ITEMS"
             :key="row.slug"
-            class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3"
+            class="queue-row"
             data-testid="queue-row"
           >
             <RouterLink
               :to="`/tablets/${row.slug}`"
-              class="inline-flex min-h-10 w-28 items-center font-semibold underline"
+              class="queue-tablet"
               >{{ row.tablet }}</RouterLink
             >
             <span class="w-28 tabular-nums">
@@ -346,7 +346,7 @@ function compareLink(row) {
             </span>
             <RouterLink
               :to="`/tablets/${row.slug}`"
-              class="inline-flex min-h-10 items-center rounded border border-ink/30 px-3 py-1.5 text-sm hover:bg-ink/5"
+              class="queue-action"
               data-testid="queue-action"
               >Vote</RouterLink
             >
@@ -375,3 +375,5 @@ function compareLink(row) {
     </section>
   </main>
 </template>
+
+<style scoped src="@/assets/styles/queues.css"></style>

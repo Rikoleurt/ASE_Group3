@@ -1,0 +1,43 @@
+.page-layout {
+  @apply mx-auto px-6 py-10;
+}
+
+.detail-row {
+  @apply flex justify-between gap-4;
+}
+
+.account-page {
+  @apply px-4 pt-20;
+}
+
+.account-form {
+  @apply mx-auto flex max-w-sm flex-col gap-3 rounded-3xl bg-card p-6;
+}
+
+.account-form h1 {
+  @apply text-center text-4xl font-black uppercase;
+}
+
+.account-form input {
+  @apply w-full rounded-lg bg-page px-3 py-2 placeholder:text-ink/40 focus:outline-2 focus:outline-accent;
+}
+
+.account-button {
+  @apply mx-auto cursor-pointer rounded bg-bar px-8 py-1.5 hover:brightness-75;
+}
+
+.form-control {
+  @apply w-full rounded-lg border border-ink/30 bg-white px-3 py-2.5 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60;
+}
+
+.profile-nav {
+  @apply mx-auto mb-8 flex max-w-4xl gap-4;
+}
+
+.profile-nav a {
+  @apply relative rounded px-4 py-2 text-center hover:bg-bar focus-visible:outline-2;
+}
+
+.profile-nav-label {
+  @apply absolute inset-0 flex items-center justify-center;
+}

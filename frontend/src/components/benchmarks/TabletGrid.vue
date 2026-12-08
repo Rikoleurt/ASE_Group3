@@ -61,16 +61,4 @@ const text = (c) =>
   </div>
 </template>
 
-<style scoped>
-.tablet-cell {
-  transition: background-color 0.6s ease;
-}
-.tablet-cell.no-motion {
-  transition: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .tablet-cell {
-    transition: none;
-  }
-}
-</style>
+<style scoped src="@/assets/styles/benchmarks/tablet-grid.css"></style>

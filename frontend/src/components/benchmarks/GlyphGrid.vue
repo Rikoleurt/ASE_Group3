@@ -1,6 +1,5 @@
 <script setup>
 import { computed, ref } from 'vue'
-import '../analysis/linearA.css'
 import {
   BUCKET_LABELS,
   BUCKET_ORDER,
@@ -201,29 +200,4 @@ const tileStyle = (s) => {
   </div>
 </template>
 
-<style scoped>
-.glyph-tile {
-  transition:
-    background-color 0.6s ease,
-    color 0.6s ease;
-}
-.glyph-tile.no-motion {
-  transition: none;
-}
-.glyph-tile[data-picked] {
-  outline: 3px solid var(--color-accent);
-  outline-offset: 1px;
-}
-.sign-drawing.dark-ink {
-  mix-blend-mode: multiply;
-}
-.sign-drawing.light-ink {
-  filter: invert(1);
-  mix-blend-mode: screen;
-}
-@media (prefers-reduced-motion: reduce) {
-  .glyph-tile {
-    transition: none;
-  }
-}
-</style>
+<style scoped src="@/assets/styles/benchmarks/glyph-grid.css"></style>

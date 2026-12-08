@@ -5,7 +5,6 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { sessionFetch } from '../state/session'
 import { catalogueReady } from '../composables/useCatalogue'
-import '../components/analysis/linearA.css'
 
 const STATUSES = [
   { value: 'pending', label: 'To review' },
@@ -146,7 +145,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="mx-auto max-w-4xl px-6 py-10">
+  <main class="page-layout max-w-4xl">
     <h1 class="text-3xl font-bold">Sign corrections</h1>
 
     <p v-if="FORBIDDEN" role="alert" class="mt-6 rounded-2xl bg-card p-6">

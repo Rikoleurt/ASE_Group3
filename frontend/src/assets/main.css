@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "./styles/linear-a.css";
+@import "./styles/shared.css" layer(components);
 
 /* For now, this is the theme I picked, but we can still change this
    as we go (https://colorhunt.co/palette/f9e6a8f2a900cc6f004d2a00). */

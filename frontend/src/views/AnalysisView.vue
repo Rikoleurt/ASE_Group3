@@ -157,11 +157,11 @@ onBeforeUnmount(revokePreview)
 </script>
 
 <template>
-<main class="mx-auto max-w-5xl px-6 py-10">
+<main class="page-layout max-w-5xl">
     <section v-if="STATUS === 'idle'" class="mx-auto max-w-2xl">
     <div
-    class="flex flex-col items-center gap-4 rounded-3xl border-2 border-dashed px-6 py-16 text-center transition-colors"
-    :class="IS_DRAGGING ? 'border-accent bg-accent/10' : 'border-ink/60 bg-card'"
+    class="upload-zone"
+    :class="{ 'is-dragging': IS_DRAGGING }"
     @dragover.prevent="IS_DRAGGING = true"
     @dragleave.prevent="onDragLeave"
     @drop.prevent="onDrop"
@@ -181,9 +181,7 @@ onBeforeUnmount(revokePreview)
         <h1 class="text-2xl font-bold">Upload File</h1>
         <p class="text-ink/80">Drag an image here, or</p>
 
-        <label
-        class="cursor-pointer rounded bg-bar px-8 py-1.5 font-medium hover:brightness-95 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent"
-        >
+        <label class="upload-browse">
             Browse
             <input type="file" accept="image/png,image/jpeg" class="sr-only" @change="onInputChange" />
         </label>
@@ -196,10 +194,10 @@ onBeforeUnmount(revokePreview)
 
     <section
       v-else-if="STATUS === 'processing'"
-      class="flex flex-col items-center gap-6 py-24 text-center"
+      class="analysis-progress"
       role="status"
     >
-        <div class="h-14 w-14 animate-spin rounded-full border-4 border-ink/20 border-t-accent"/><div>
+        <div class="analysis-spinner"/><div>
         <p class="text-xl font-bold">Analyzing your image…</p>
         <p class="mt-1 text-ink/80">{{ FILENAME }}</p>
         </div>
@@ -212,22 +210,22 @@ onBeforeUnmount(revokePreview)
             </TabletOverlay>
         </div>
 
-        <div class="rounded-3xl bg-card p-6 md:flex-1">
+        <div class="analysis-card">
             <h2 class="text-2xl font-bold">Analysis</h2>
             <p class="mt-1 text-ink/80">{{ FILENAME }}</p>
 
             <p class="mt-4 leading-relaxed">{{ ANALYSIS.summary }}</p>
 
             <dl class="mt-6 divide-y divide-ink/10">
-                <div class="flex justify-between gap-4 py-2">
+                <div class="detail-row py-2">
                     <dt class="text-ink/80">Transliteration</dt>
                     <dd class="font-medium">{{ ANALYSIS.symbol_interpretation }}</dd>
                 </div>
-                <div class="flex justify-between gap-4 py-2">
+                <div class="detail-row py-2">
                     <dt class="text-ink/80">Confidence</dt>
                     <dd class="font-medium">{{ round(ANALYSIS.confidence, 2) }}%</dd>
                 </div>
-                <div class="flex justify-between gap-4 py-2">
+                <div class="detail-row py-2">
                     <dt class="text-ink/80">Processing time</dt>
                     <dd class="font-medium">{{ ANALYSIS.time_taken }} s</dd>
                 </div>
@@ -240,7 +238,7 @@ onBeforeUnmount(revokePreview)
             <button
             v-if="ANALYSIS.trained && ANALYSIS.analysis_id"
             type="button"
-            class="mt-6 block cursor-pointer rounded bg-bar px-5 py-1.5 font-semibold hover:brightness-95 disabled:opacity-60"
+            class="correct-boxes-button"
             :disabled="OPENING"
             data-testid="correct-boxes"
             @click="correctBoxes"
@@ -248,11 +246,12 @@ onBeforeUnmount(revokePreview)
                 {{ OPENING ? 'Opening…' : 'Correct the boxes' }}
             </button>
             <p v-if="OPEN_ERROR" role="alert" class="mt-2 text-confidence-low">{{ OPEN_ERROR }}</p>
-            <RouterLink v-if="ANALYSIS.analysis_id" :to="`/profile/history/${ANALYSIS.analysis_id}`" class="mt-6 inline-block underline">Saved in your history →</RouterLink>
-            <ShareAnalysis v-if="ANALYSIS.analysis_id" :analysis-id="ANALYSIS.analysis_id" :filename="FILENAME" />
+
+            <RouterLink v-if="ANALYSIS.analysis_id" :to="`/profile/history/${ANALYSIS.analysis_id}`" class="analysis-history-link">Saved in your history →</RouterLink>
+            <ShareAnalysis v-if="ANALYSIS.analysis_id" class="analysis-share" :analysis-id="ANALYSIS.analysis_id" :filename="FILENAME" />
             <button
             type="button"
-            class="mx-auto mt-8 block cursor-pointer rounded bg-bar px-6 py-1.5 hover:brightness-95"
+            class="new-analysis-button"
             @click="reset"
             >
                 Analyze another image
@@ -274,3 +273,5 @@ onBeforeUnmount(revokePreview)
     <SymbolDiscussionDialog v-if="SELECTED_SYMBOL && ANALYSIS?.analysis_id" :analysis-id="ANALYSIS.analysis_id" :filename="FILENAME" :symbol="SELECTED_SYMBOL" @close="SELECTED_SYMBOL = null" />
 </main>
 </template>
+
+<style scoped src="@/assets/styles/analysis/upload.css"></style>

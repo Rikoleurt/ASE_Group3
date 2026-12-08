@@ -90,7 +90,7 @@ function sourceName(source) {
 </script>
 
 <template>
-  <main class="mx-auto max-w-5xl px-6 py-10">
+  <main class="page-layout max-w-5xl">
     <p v-if="LOADING" role="status">Loading…</p>
     <template v-else-if="ERROR">
       <h1 class="text-2xl font-bold">Edition release</h1>
