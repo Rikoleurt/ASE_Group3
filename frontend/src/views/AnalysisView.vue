@@ -1,10 +1,13 @@
 <script setup>
-import { computed, ref, onBeforeUnmount } from 'vue'
+import { ref, computed, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { sessionFetch } from '../state/session'
 const router = useRouter()
 import FractionCheck from '../components/analysis/FractionCheck.vue'
 import TabletOverlay from '../components/analysis/TabletOverlay.vue'
+import ConfidenceSlider from '../components/analysis/ConfidenceSlider.vue'
+import ExportButton from '../components/analysis/ExportButton.vue'
+import { visibleSigns } from '../components/analysis/analysisExport.js'
 import ShareAnalysis from '../components/ShareAnalysis.vue'
 import GlyphOccurrencesPane from '../components/glyphs/GlyphOccurrencesPane.vue'
 import SignCorrection from '../components/analysis/SignCorrection.vue'
@@ -19,6 +22,8 @@ const FILENAME = ref('')
 const PREVIEW_URL = ref('')
 const ANALYSIS = ref(null)
 const IS_DRAGGING = ref(false)
+const THRESHOLD = ref(0)
+const VISIBLE = computed(() => visibleSigns(ANALYSIS.value?.signs ?? [], THRESHOLD.value))
 const SELECTED = ref(null)
 // The box the reader clicked: its sign, the reader's other guesses and the crop to compare with the corpus.
 const SELECTION = computed(() => SELECTED.value?.sign ? {
@@ -70,6 +75,7 @@ async function analyze(file) {
         }
 
         ANALYSIS.value = await response.json()
+        THRESHOLD.value = 0
         STATUS.value = 'result'
     } catch (error) {
         if (error.status === 401) {
@@ -129,6 +135,7 @@ function reset() {
     SELECTED_SYMBOL.value = null
     revokePreview()
     ANALYSIS.value = null
+    THRESHOLD.value = 0
     SELECTED.value = null
     FILENAME.value = ''
     ERROR_MESSAGE.value = ''
@@ -200,7 +207,7 @@ onBeforeUnmount(revokePreview)
 
     <section v-else-if="STATUS === 'result'" class="flex flex-col gap-8 md:flex-row">
         <div class="md:w-1/2">
-            <TabletOverlay :signs="ANALYSIS.signs" :formulas="ANALYSIS.formulas" :selected-id="SELECTED?.id ?? null" :can-discuss="Boolean(ANALYSIS.analysis_id)" @select="selectSign" @discuss="openSymbolDiscussion">
+            <TabletOverlay :signs="VISIBLE" :formulas="ANALYSIS.formulas" :selected-id="SELECTED?.id ?? null" :can-discuss="Boolean(ANALYSIS.analysis_id)" @select="selectSign" @discuss="openSymbolDiscussion">
                 <img :src="PREVIEW_URL" :alt="FILENAME" class="w-full rounded-lg bg-white" />
             </TabletOverlay>
         </div>
@@ -225,6 +232,9 @@ onBeforeUnmount(revokePreview)
                     <dd class="font-medium">{{ ANALYSIS.time_taken }} s</dd>
                 </div>
             </dl>
+
+            <ConfidenceSlider v-model="THRESHOLD" :shown="VISIBLE.length" :total="ANALYSIS.signs.length" />
+            <ExportButton :analysis="ANALYSIS" :threshold="THRESHOLD" :image-url="PREVIEW_URL" :filename="FILENAME" />
 
             <p v-if="ANALYSIS.trained && ANALYSIS.signs.length" class="mt-6 text-sm text-ink/80">Is a sign misread? Click its box to suggest the right sign to a reviewer.</p>
             <button
