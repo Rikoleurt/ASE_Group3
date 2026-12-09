@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { createMemoryHistory, createRouter } from 'vue-router'
-import TabletReadingView from '../views/TabletReadingView.vue'
+import TabletReading from '../components/analysis/TabletReading.vue'
 
 let wrapper
 
@@ -58,19 +57,9 @@ function api({ readingOk = true, fractions = fractionSigns } = {}) {
   })
 }
 
-async function render() {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [
-      { path: '/tablet-reading', component: TabletReadingView },
-      { path: '/tablet-demo', component: { template: '<h1>Demo</h1>' } },
-    ],
-  })
-  await router.push('/tablet-reading')
-  await router.isReady()
-  wrapper = mount({ template: '<RouterView />' }, { global: { plugins: [router] } })
+async function render(props = {}) {
+  wrapper = mount(TabletReading, { props: { slug: 'HT-13', ...props } })
   await flushPromises()
-  return router
 }
 
 describe('Tablet reading', () => {
@@ -123,40 +112,18 @@ describe('Tablet reading', () => {
     expect(wrapper.find('[data-testid="verdict"]').exists()).toBe(false)
   })
 
-  it('links back to sign detection', async () => {
-    vi.stubGlobal('fetch', api())
-    const router = await render()
-    await wrapper.get('a[href="/tablet-demo"]').trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/tablet-demo')
-  })
-
-  it('finds a fraction sign on other tablets, ordered by its own drawing', async () => {
+  it('emits the fraction sign to find on other tablets, and marks the picked one', async () => {
     const withIds = {
       ...fractionSigns,
-      signs: fractionSigns.signs.map((sign) => ({
-        ...sign, transcribed: { sign: 'A707', label: 'J' },
-        guesses: sign.guesses.map((guess) => ({ ...guess, sign: guess.label === 'J' ? 'A707' : `A70${guess.label}` })),
-      })),
+      signs: fractionSigns.signs.map((sign) => ({ ...sign, transcribed: { sign: 'A707', label: 'J' } })),
     }
-    const base = api({ fractions: withIds })
-    const fetch = vi.fn(async (url, options) => {
-      if (url.includes('/glyphs/')) {
-        return url.includes('/occurrences')
-          ? { ok: true, json: async () => ({ sign: 'A707', total: 0, limit: 30, offset: 0, ranked_by: 'glyph', items: [], credit: null }) }
-          : { ok: true, json: async () => ({ items: [], next_before: null }) }
-      }
-      if (url === '/api/users/me') return { ok: false, status: 401, json: async () => ({}) }
-      return base(url, options)
-    })
-    vi.stubGlobal('fetch', fetch)
+    vi.stubGlobal('fetch', api({ fractions: withIds }))
     await render()
-    expect(wrapper.find('[data-testid="glyph-pane"]').exists()).toBe(false)
-    await wrapper.findAll('[data-testid="fraction-sign"] button')[1].trigger('click')
-    await flushPromises()
-    const url = fetch.mock.calls.find(([u]) => u.includes('/occurrences'))[0]
-    expect(url).toBe('/api/glyphs/A707/occurrences?limit=30&offset=0&ref_tablet=HT-13&ref_position=14')
-    expect(wrapper.findAll('[data-testid="glyph-tab"]').map((tab) => tab.text())).toEqual(['A707 (J)', 'A70D (D)', 'A70B (B)'].slice(0, 2))
+    const buttons = wrapper.findAll('[data-testid="fraction-sign"] button')
+    await buttons[1].trigger('click')
+    expect(wrapper.emitted('pick')).toEqual([[withIds.signs[1]]])
+    await wrapper.setProps({ pickedPosition: 14 })
+    expect(buttons.map((button) => button.attributes('aria-pressed'))).toEqual(['false', 'true'])
   })
 
   it('offers no sign search when the signs have no IDs', async () => {

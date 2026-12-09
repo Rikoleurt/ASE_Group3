@@ -1,5 +1,5 @@
 <script setup>
-// The top bar: the main pages in one row, the two HT 13 demo pages under "Demos", and
+// The top bar: the main pages in one row, the HT 13 demo page under "Demos", and
 // everything about your account (shared copies, review, admin, profile, log out) under the
 // profile button, so the bar fits on one line.
 import NotificationBell from './NotificationBell.vue'
@@ -65,7 +65,6 @@ const pageLinks = [
 ]
 const demoLinks = [
     {to: '/tablet-demo', label: 'Tablet demo (HT 13)'},
-    {to: '/tablet-reading', label: 'Tablet reading (HT 13)'},
 ]
 
 const linkClass = 'inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 whitespace-nowrap hover:underline focus-visible:underline'

@@ -31,9 +31,9 @@ Repository-relative MP4 links do not produce an inline README player. -->
    tablet drawing. Inspect the sign boxes and proposed readings, hover over
    detected signs, and examine the fraction equation and balance result.
 4. Open [Tablet Demo](http://localhost:5173/tablet-demo) for the built-in HT13
-   example, then [Tablet Reading](http://localhost:5173/tablet-reading) for the
-   corpus-based transcription and arithmetic view. The reading view may need
-   access to lineara.eu when its corpus data is not cached.
+   example: the sign reader's boxes on the drawing, next to the corpus-based
+   transcription and arithmetic check. The reading may need access to
+   lineara.eu when its corpus data is not cached.
 5. Try signup/login and the profile page. The seeded demo account is
    **`dev@ase3.com` / `dev`**; MySQL is required for account features.
 6. Use the [code map and checks](#code-map-and-checks) below to inspect the
@@ -65,7 +65,7 @@ Repository-relative MP4 links do not produce an inline README player. -->
 | MySQL | Stores accounts, sessions, saved analyses, community discussions and comments |
 
 The upload flow is: **image → FastAPI → detector → classifier → line/formula
-analysis → Vue result view**. The corpus-based Tablet Reading view also uses
+analysis → Vue result view**. The Tablet Demo's corpus-based reading also uses
 transcriptions from lineara.eu.
 
 After analysis, users can publish their tablet and model result to **Community**.
@@ -211,7 +211,7 @@ by Docker during initialization.
 | Address | Purpose |
 |---|---|
 | http://localhost:5173 | Web application |
-| http://localhost:5173/tablet-demo | HT13 detection demo |
+| http://localhost:5173/tablet-demo | HT13 demo: detected signs and the published reading |
 | http://127.0.0.1:8000/docs | API documentation |
 | http://127.0.0.1:8000/health | Backend health check |
 
