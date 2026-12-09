@@ -14,11 +14,8 @@ const routes = [
     name: 'tablet-demo',
     component: () => import('../views/TabletDemoView.vue'),
   },
-  {
-    path: '/tablet-reading',
-    name: 'tablet-reading',
-    component: () => import('../views/TabletReadingView.vue'),
-  },
+  // The reading is now on the demo page (#106); old links still land there.
+  { path: '/tablet-reading', redirect: '/tablet-demo' },
   {
     path: '/analysis',
     name: 'analysis',

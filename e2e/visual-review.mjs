@@ -126,7 +126,6 @@ const PAGES = [
   { name: 'queues-loading', path: '/queues', roles: ALL, delay: '**/api/queues/**' },
   { name: 'queues-error', path: '/queues', roles: ALL, fail: '**/api/queues/**' },
   { name: 'tablet-demo', path: '/tablet-demo', roles: ALL },
-  { name: 'tablet-reading', path: '/tablet-reading', roles: ALL },
   { name: 'login', path: '/login', roles: ['anon'] },
   { name: 'signup', path: '/signup', roles: ['anon'] },
 ]

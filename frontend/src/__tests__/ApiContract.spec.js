@@ -10,7 +10,7 @@ import historyView from '../views/HistoryView.vue?raw'
 import historyDetailView from '../views/HistoryDetailView.vue?raw'
 import tabletDemoView from '../views/TabletDemoView.vue?raw'
 import connectionTest from '../components/ConnectionTest.vue?raw'
-import tabletReadingView from '../views/TabletReadingView.vue?raw'
+import tabletReading from '../components/analysis/TabletReading.vue?raw'
 import shareAnalysis from '../components/ShareAnalysis.vue?raw'
 import communityView from '../views/CommunityView.vue?raw'
 import discussionView from '../views/DiscussionView.vue?raw'
@@ -65,9 +65,8 @@ const CALLS = [
   { method: 'get', path: '/tablet-demo/ht13/predictions', source: tabletDemoView, snippet: '/api/tablet-demo/ht13/predictions' },
   { method: 'post', path: '/analysis', source: analysisView, snippet: "'/api/analysis'" },
   { method: 'get', path: '/health', source: connectionTest, snippet: "'/api/health'" },
-  { method: 'get', path: '/tablets/{slug}/reading', source: tabletReadingView, snippet: '/api/tablets/${slug}/reading' },
-  { method: 'get', path: '/tablets/{slug}/fraction-signs', source: tabletReadingView, snippet: '/api/tablets/${slug}/fraction-signs' },
-  { method: 'get', path: '/tablet-demo/ht13', source: tabletReadingView, snippet: '/api/tablet-demo/ht13?annotated=false' },
+  { method: 'get', path: '/tablets/{slug}/reading', source: tabletReading, snippet: '/api/tablets/${props.slug}/reading' },
+  { method: 'get', path: '/tablets/{slug}/fraction-signs', source: tabletReading, snippet: '/api/tablets/${props.slug}/fraction-signs' },
   { method: 'get', path: '/benchmarks', source: benchmarksView, snippet: "'/api/benchmarks'" },
   { method: 'get', path: '/benchmarks/{version}', source: benchmarksView, snippet: '/api/benchmarks/${encodeURIComponent(name)}' },
   { method: 'get', path: '/glyphs/{sign}/occurrences', source: glyphPane, snippet: '/api/glyphs/${sign}/occurrences?${query}' },
