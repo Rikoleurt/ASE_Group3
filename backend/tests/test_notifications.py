@@ -195,9 +195,9 @@ def test_the_bell_lists_pages_and_marks_read(monkeypatch, inbox):
     with login(monkeypatch) as user:
         page = user.get("/notifications", params={"limit": 2}).json()
         assert [item["message"] for item in page["items"]] == ["note 3", "note 2"]
-        assert (page["next_before"], page["unread"], page["items"][0]["read"]) == (2, 3, False)
+        assert (page["next_cursor"], page["unread"], page["items"][0]["read"]) == (2, 3, False)
         assert [
-            item["id"] for item in user.get("/notifications", params={"before": 2}).json()["items"]
+            item["id"] for item in user.get("/notifications", params={"cursor": 2}).json()["items"]
         ] == [1]
         assert user.post("/notifications/read", json={"ids": [3]}).json() == {"unread": 2}
         assert user.get("/notifications/unread-count").json() == {"unread": 2}

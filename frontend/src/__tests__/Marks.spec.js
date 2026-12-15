@@ -106,7 +106,7 @@ describe('Marking boxes in the editor', () => {
       if (url === '/api/users/me') return json(SESSION)
       if (url === '/api/corrections/catalogue') return json(CATALOGUE)
       if (url.endsWith('/comments')) return json([])
-      if (/\/changes\?/.test(url)) return json({ items: [], next_before: null })
+      if (/\/changes\?/.test(url)) return json({ items: [], next_cursor: null })
       if (url.endsWith('/releases')) return json([])
       if (key === 'GET /api/box-sets/5') return json(COPY)
       if (key === 'PATCH /api/box-sets/5') return json(saved)

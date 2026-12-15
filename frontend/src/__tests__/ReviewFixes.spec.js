@@ -133,7 +133,7 @@ describe('History panel', () => {
         if (url === '/api/users/me') return json({ user: { id: 7 }, csrf_token: 'c' })
         if (options.method === 'POST')
           return json({ detail: 'Someone else changed this copy.', current: copy(3, []) }, 409)
-        return json({ items: [CHANGE], next_before: null })
+        return json({ items: [CHANGE], next_cursor: null })
       }),
     )
     wrapper = mount(HistoryPanel, { props: { setId: 5, version: 1, canRevert: true } })
@@ -148,7 +148,7 @@ describe('History panel', () => {
   it('clears the box filter when the selection goes away', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => json({ items: [CHANGE], next_before: null })),
+      vi.fn(() => json({ items: [CHANGE], next_cursor: null })),
     )
     wrapper = mount(HistoryPanel, { props: { setId: 5, version: 1, selectedBoxId: 2 } })
     await flushPromises()
@@ -167,7 +167,7 @@ describe('Editor page', () => {
       vi.fn((url, options = {}) => {
         if (url === '/api/users/me') return json({ user: { id: 7 }, csrf_token: 'c' })
         if (url === '/api/corrections/catalogue' || url.endsWith('/comments')) return json([])
-        if (url.includes('/changes?')) return json({ items: [], next_before: null })
+        if (url.includes('/changes?')) return json({ items: [], next_cursor: null })
         if (options.method === 'PATCH')
           return new Promise((resolve) => {
             finish = () => resolve({ ok: true, status: 200, json: async () => copy(1, []) })

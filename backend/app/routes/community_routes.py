@@ -187,8 +187,9 @@ def mention_suggestions(
     kind: Annotated[Literal["user", "symbol"], Query(alias="type")] = "symbol",
     q: Annotated[str, Query(max_length=255)] = "",
     limit: Annotated[int, Query(ge=1, le=20)] = 10,
-    after: Annotated[int, Query(ge=-1, le=2**64 - 1)] = -1,
+    cursor: Annotated[int | None, Query(ge=0, le=2**64 - 1)] = None,
 ):
+    after = -1 if cursor is None else cursor
     result = controller.search_mentions(discussion_id, kind, q, limit, after)
     if result is None:
         raise HTTPException(404, "Discussion not found.")

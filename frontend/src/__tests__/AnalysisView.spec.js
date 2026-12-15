@@ -114,7 +114,7 @@ describe('Analysis page', () => {
       calls.push([url, options])
       if (url === '/api/users/me') return Promise.resolve({ ok: true, json: async () => ({ user: { id: 1 }, csrf_token: 'csrf' }) })
       if (url.includes('/occurrences/search')) return Promise.resolve({ ok: true, json: async () => ({ sign: 'AB59', total: 0, limit: 30, offset: 0, ranked_by: 'glyph', items: [], credit: null }) })
-      if (url.includes('/annotations')) return Promise.resolve({ ok: true, json: async () => ({ items: [], next_before: null }) })
+      if (url.includes('/annotations')) return Promise.resolve({ ok: true, json: async () => ({ items: [], next_cursor: null }) })
       return Promise.resolve({ ok: true, json: async () => withCrop })
     })
     vi.stubGlobal('fetch', fetch)

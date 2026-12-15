@@ -85,7 +85,7 @@ class Annotation(BaseModel):
 
 class AnnotationPage(BaseModel):
     items: list[Annotation]
-    next_before: int | None
+    next_cursor: int | None
 
 
 class SketchCandidate(BaseModel):

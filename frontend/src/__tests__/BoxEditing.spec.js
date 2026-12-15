@@ -241,7 +241,7 @@ describe('Correct the boxes page', () => {
         !routes[`${options.method ?? 'GET'} ${url}`] &&
         /\/api\/box-sets\/\d+\/changes\?/.test(url)
       )
-        return json({ items: [], next_before: null })
+        return json({ items: [], next_cursor: null })
       if (url === '/api/corrections/catalogue') return json(CATALOGUE)
       return routes[key] ? routes[key](options) : json({ detail: `unexpected ${key}` }, 500)
     })

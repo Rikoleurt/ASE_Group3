@@ -372,12 +372,12 @@ def annotations(
     controller: GlyphController,
     response: Response,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    before: Annotated[int | None, Query(ge=1, le=2**64 - 1)] = None,
+    cursor: Annotated[int | None, Query(ge=1, le=2**64 - 1)] = None,
 ):
     response.headers["Cache-Control"] = "no-store"
-    rows = controller.list_annotations(sign, limit, before)
+    rows = controller.list_annotations(sign, limit, cursor)
     return AnnotationPage(
-        items=rows[:limit], next_before=rows[limit - 1].id if len(rows) > limit else None
+        items=rows[:limit], next_cursor=rows[limit - 1].id if len(rows) > limit else None
     )
 
 

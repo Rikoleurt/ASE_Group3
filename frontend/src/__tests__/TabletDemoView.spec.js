@@ -58,7 +58,7 @@ function api({ predict = () => response(), readingOk = true, fractions = fractio
     if (url === '/api/tablets/HT-13/fraction-signs') return { ok: true, json: async () => fractions }
     if (url.startsWith('/api/glyphs/characters?')) return { ok: true, json: async () => ({ A707: 'X' }) }
     if (url.includes('/occurrences?')) return { ok: true, json: async () => ({ total: 0, items: [] }) }
-    if (url.includes('/annotations')) return { ok: true, json: async () => ({ items: [], next_before: null }) }
+    if (url.includes('/annotations')) return { ok: true, json: async () => ({ items: [], next_cursor: null }) }
     if (url === '/api/users/me') return { ok: false, status: 401 }
     throw new Error(`unexpected ${url}`)
   })

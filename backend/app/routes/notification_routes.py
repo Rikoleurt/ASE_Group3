@@ -34,7 +34,7 @@ class Notification(BaseModel):
 
 class NotificationPage(BaseModel):
     items: list[Notification]  # newest first
-    next_before: int | None  # pass as `before` for older ones
+    next_cursor: int | None  # pass as `cursor` for older ones
     unread: int
 
 
@@ -64,13 +64,13 @@ def list_notifications(
     user: CurrentUser,
     notifications: Notifications,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
-    before: Annotated[int | None, Query(gt=0, le=2**64 - 1)] = None,
+    cursor: Annotated[int | None, Query(gt=0, le=2**64 - 1)] = None,
 ) -> NotificationPage:
-    rows = notifications.page(user.id, limit, before)
+    rows = notifications.page(user.id, limit, cursor)
     unread = notifications.unread(user.id)
     return NotificationPage(
         items=[_item(row) for row in rows[:limit]],
-        next_before=rows[limit - 1]["id"] if len(rows) > limit else None,
+        next_cursor=rows[limit - 1]["id"] if len(rows) > limit else None,
         unread=unread,
     )
 

@@ -628,9 +628,9 @@ def test_the_change_log_pages_backwards(owner, copy):
             owner, {**copy, "version": version}, {"op": "update", "box_id": 3, "sign": sign}
         ).json()["version"]
     first = owner.get("/box-sets/1/changes", params={"limit": 2}).json()
-    assert ([c["id"] for c in first["items"]], first["next_before"]) == ([3, 2], 2)
-    rest = owner.get("/box-sets/1/changes", params={"limit": 2, "before": 2}).json()
-    assert ([c["id"] for c in rest["items"]], rest["next_before"]) == ([1], None)
+    assert ([c["id"] for c in first["items"]], first["next_cursor"]) == ([3, 2], 2)
+    rest = owner.get("/box-sets/1/changes", params={"limit": 2, "cursor": 2}).json()
+    assert ([c["id"] for c in rest["items"]], rest["next_cursor"]) == ([1], None)
 
 
 def test_the_image_comes_from_the_kept_upload(owner, copy, fake):

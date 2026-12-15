@@ -254,7 +254,7 @@ describe('API contract', () => {
   })
 
   it('history and comments read the declared fields', () => {
-    expect(responseFields('get', '/box-sets/{set_id}/changes', '200').sort()).toEqual(['items', 'next_before'])
+    expect(responseFields('get', '/box-sets/{set_id}/changes', '200').sort()).toEqual(['items', 'next_cursor'])
     expect(requestFields('post', '/box-sets/{set_id}/comments').sort()).toEqual(['body', 'box_id'])
     expect(responseFields('post', '/box-sets/{set_id}/comments', '201')).toEqual(
       expect.arrayContaining(['id', 'box_id', 'author', 'body', 'created_at', 'can_delete']),

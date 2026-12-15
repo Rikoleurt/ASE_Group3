@@ -121,7 +121,7 @@ describe('Editor shortcuts', () => {
         if (url === '/api/users/me') return json(SESSION)
         if (url === '/api/box-sets/5') return json(COPY)
         if (url === '/api/corrections/catalogue') return json([])
-        if (/\/changes\?/.test(url)) return json({ items: [], next_before: null })
+        if (/\/changes\?/.test(url)) return json({ items: [], next_cursor: null })
         return json([])
       }),
     )

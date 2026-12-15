@@ -26,21 +26,21 @@ export function useGlyphComments(active, tickedItems) {
       !posting.value,
   )
 
-  async function loadComments(before = null) {
+  async function loadComments(cursor = null) {
     const sign = active.value
     if (!sign) return
     const mine = ++commentsGeneration
     commentsError.value = ''
     try {
       const response = await fetch(
-        `/api/glyphs/${sign}/annotations${before ? `?before=${before}` : ''}`,
+        `/api/glyphs/${sign}/annotations${cursor ? `?cursor=${cursor}` : ''}`,
         { cache: 'no-store' },
       )
       if (!response.ok) throw new Error(await readError(response))
       const page = await response.json()
       if (mine !== commentsGeneration) return
-      comments.value = before ? [...comments.value, ...page.items] : page.items
-      commentsMore.value = page.next_before
+      comments.value = cursor ? [...comments.value, ...page.items] : page.items
+      commentsMore.value = page.next_cursor
     } catch (failure) {
       if (mine !== commentsGeneration) return
       commentsError.value = failureMessage(failure, 'Comments could not be loaded.')

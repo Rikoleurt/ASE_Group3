@@ -30,7 +30,7 @@ class ResolvedMention(MentionTarget):
 
 class MentionPage(BaseModel):
     items: list[MentionTarget]
-    next_after: int | None = None
+    next_cursor: int | None = None
 
 
 class SymbolPreview(BaseModel):

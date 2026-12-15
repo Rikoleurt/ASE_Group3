@@ -475,7 +475,7 @@
             "title": "Items",
             "type": "array"
           },
-          "next_before": {
+          "next_cursor": {
             "anyOf": [
               {
                 "type": "integer"
@@ -484,12 +484,12 @@
                 "type": "null"
               }
             ],
-            "title": "Next Before"
+            "title": "Next Cursor"
           }
         },
         "required": [
           "items",
-          "next_before"
+          "next_cursor"
         ],
         "title": "AnnotationPage",
         "type": "object"
@@ -761,7 +761,7 @@
             "title": "Items",
             "type": "array"
           },
-          "next_before": {
+          "next_cursor": {
             "anyOf": [
               {
                 "type": "integer"
@@ -770,12 +770,12 @@
                 "type": "null"
               }
             ],
-            "title": "Next Before"
+            "title": "Next Cursor"
           }
         },
         "required": [
           "items",
-          "next_before"
+          "next_cursor"
         ],
         "title": "BoxChangePage",
         "type": "object"
@@ -3315,7 +3315,7 @@
             "title": "Items",
             "type": "array"
           },
-          "next_after": {
+          "next_cursor": {
             "anyOf": [
               {
                 "type": "integer"
@@ -3324,7 +3324,7 @@
                 "type": "null"
               }
             ],
-            "title": "Next After"
+            "title": "Next Cursor"
           }
         },
         "required": [
@@ -3704,7 +3704,7 @@
             "title": "Items",
             "type": "array"
           },
-          "next_before": {
+          "next_cursor": {
             "anyOf": [
               {
                 "type": "integer"
@@ -3713,7 +3713,7 @@
                 "type": "null"
               }
             ],
-            "title": "Next Before"
+            "title": "Next Cursor"
           },
           "unread": {
             "title": "Unread",
@@ -3722,7 +3722,7 @@
         },
         "required": [
           "items",
-          "next_before",
+          "next_cursor",
           "unread"
         ],
         "title": "NotificationPage",
@@ -7744,7 +7744,7 @@
           },
           {
             "in": "query",
-            "name": "before",
+            "name": "cursor",
             "required": false,
             "schema": {
               "anyOf": [
@@ -7757,7 +7757,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Before"
+              "title": "Cursor"
             }
           }
         ],
@@ -9688,14 +9688,20 @@
           },
           {
             "in": "query",
-            "name": "after",
+            "name": "cursor",
             "required": false,
             "schema": {
-              "default": -1,
-              "maximum": 18446744073709551615,
-              "minimum": -1,
-              "title": "After",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "maximum": 18446744073709551615,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
           }
         ],
@@ -11122,7 +11128,7 @@
           },
           {
             "in": "query",
-            "name": "before",
+            "name": "cursor",
             "required": false,
             "schema": {
               "anyOf": [
@@ -11135,7 +11141,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Before"
+              "title": "Cursor"
             }
           }
         ],
@@ -11629,7 +11635,7 @@
           },
           {
             "in": "query",
-            "name": "before",
+            "name": "cursor",
             "required": false,
             "schema": {
               "anyOf": [
@@ -11642,7 +11648,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Before"
+              "title": "Cursor"
             }
           }
         ],

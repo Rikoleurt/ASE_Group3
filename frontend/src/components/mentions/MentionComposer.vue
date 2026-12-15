@@ -19,7 +19,7 @@ const selection = ref({ start: 0, end: 0 })
 const kind = ref('symbol')
 const trigger = ref(null)
 const items = ref([])
-const nextAfter = ref(null)
+const nextCursor = ref(null)
 const active = ref(0)
 const loading = ref(false)
 const error = ref('')
@@ -157,11 +157,11 @@ function onKeydown(event) {
 }
 
 async function loadSuggestions(append = false) {
-  if (!open.value || loading.value || (append && nextAfter.value === null)) return
+  if (!open.value || loading.value || (append && nextCursor.value === null)) return
   if (kind.value === 'sign') {
     // searched here: the catalogue is already loaded for the pickers
     items.value = searchSigns(CATALOGUE.value, trigger.value.q, 10).map(signTarget)
-    nextAfter.value = null
+    nextCursor.value = null
     return
   }
   const current = generation
@@ -170,14 +170,14 @@ async function loadSuggestions(append = false) {
   loading.value = true
   error.value = ''
   const params = new URLSearchParams({ type: kind.value, q: trigger.value.q, limit: '10' })
-  if (append) params.set('after', nextAfter.value)
+  if (append) params.set('cursor', nextCursor.value)
   try {
     const page = await communityApi(`/discussions/${props.discussionId}/mentions?${params}`, {
       signal: controller.signal,
     })
     if (current !== generation) return
     items.value = append ? [...items.value, ...page.items] : page.items
-    nextAfter.value = page.next_after
+    nextCursor.value = page.next_cursor
   } catch (failure) {
     if (current === generation && !controller.signal.aborted) error.value = failure.message
   } finally {
@@ -198,7 +198,7 @@ watch(
     request?.abort()
     clearTimeout(timer)
     items.value = []
-    nextAfter.value = null
+    nextCursor.value = null
     active.value = 0
     error.value = ''
     loading.value = false
@@ -307,7 +307,7 @@ defineExpose({ insertMention })
           </li>
         </ul>
         <button
-          v-if="nextAfter !== null"
+          v-if="nextCursor !== null"
           type="button"
           :disabled="loading"
           class="mt-2 rounded bg-bar px-3 py-1"
