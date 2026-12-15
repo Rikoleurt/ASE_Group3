@@ -99,7 +99,11 @@ def age(user_ids):
 def test_edition_votes_from_a_copy_to_the_accepted_release():
     from backend.app import glyph_index
 
-    if glyph_index.tracing_path("HT-13") is None:
+    try:
+        present = glyph_index.tracing_path("HT-13") is not None
+    except glyph_index.CorpusMissing:  # no corpus at all, as on CI's backend job
+        present = False
+    if not present:
         pytest.skip("The corpus is not on this machine.")
     name = uuid4().hex
     ids = []
