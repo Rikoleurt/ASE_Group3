@@ -18,6 +18,9 @@ import reviewView from '../views/ReviewView.vue?raw'
 import adminView from '../views/AdminView.vue?raw'
 import useBoxSet from '../composables/useBoxSet.js?raw'
 import tabletsView from '../views/TabletsView.vue?raw'
+import tabletFinder from '../components/tablets/TabletFinder.vue?raw'
+import useBookmarks from '../composables/useBookmarks.js?raw'
+import useTabletVersions from '../composables/useTabletVersions.js?raw'
 import shareDialog from '../components/boxes/ShareDialog.vue?raw'
 import sharedView from '../views/SharedView.vue?raw'
 import historyPanel from '../components/boxes/HistoryPanel.vue?raw'
@@ -84,12 +87,12 @@ const CALLS = [
   { method: 'post', path: '/box-sets', source: useBoxSet, snippet: "'/api/box-sets'" },
   { method: 'get', path: '/box-sets/{set_id}', source: useBoxSet, snippet: '/api/box-sets/${encodeURIComponent(id)}' },
   { method: 'patch', path: '/box-sets/{set_id}', source: useBoxSet, snippet: '/api/box-sets/${copy.value.id}' },
-  { method: 'get', path: '/tablets', source: tabletsView, snippet: '/api/tablets?${query}' },
-  { method: 'get', path: '/bookmarks', source: tabletsView, snippet: "'/api/bookmarks'" },
-  { method: 'get', path: '/corpus/search', source: tabletsView, snippet: '/api/corpus/search?${query}' },
-  { method: 'put', path: '/bookmarks/{slug}', source: tabletsView, snippet: '/api/bookmarks/${encodeURIComponent(SLUG.value)}' },
-  { method: 'delete', path: '/bookmarks/{slug}', source: tabletsView, snippet: "method: marked ? 'DELETE' : 'PUT'" },
-  { method: 'get', path: '/tablets/{slug}/versions', source: tabletsView, snippet: '/api/tablets/${encodeURIComponent(SLUG.value)}/versions' },
+  { method: 'get', path: '/tablets', source: tabletFinder, snippet: '/api/tablets?${query}' },
+  { method: 'get', path: '/bookmarks', source: useBookmarks, snippet: "'/api/bookmarks'" },
+  { method: 'get', path: '/corpus/search', source: tabletFinder, snippet: '/api/corpus/search?${query}' },
+  { method: 'put', path: '/bookmarks/{slug}', source: useBookmarks, snippet: '/api/bookmarks/${encodeURIComponent(slug)}' },
+  { method: 'delete', path: '/bookmarks/{slug}', source: useBookmarks, snippet: "method: marked ? 'DELETE' : 'PUT'" },
+  { method: 'get', path: '/tablets/{slug}/versions', source: useTabletVersions, snippet: '/api/tablets/${encodeURIComponent(slug.value)}/versions' },
   { method: 'get', path: '/tablets/{slug}/compare', source: compareView, snippet: '/api/tablets/${encodeURIComponent(route.params.slug)}/compare?${query}' },
   { method: 'get', path: '/tablets/{slug}/compare', source: mergeView, snippet: '/api/tablets/${encodeURIComponent(route.params.slug)}/compare?${query}' },
   { method: 'post', path: '/box-sets/merge', source: mergeView, snippet: "'/api/box-sets/merge'" },
