@@ -7,7 +7,6 @@ from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from mysql.connector import Error as DatabaseError
 from pydantic import BaseModel
 
 from backend.app.data_controller.link_data_controller import LinkDataController
@@ -51,10 +50,7 @@ def linked_discussions(
     sign:<sign ID>, as written in mentions."""
     if not TARGET.fullmatch(target):
         raise HTTPException(422, "Give glyph:<tablet>:<position>, edition:<id> or sign:<sign>.")
-    try:
-        rows = links.linked(target, MAX_LINKED)
-    except DatabaseError as error:
-        raise HTTPException(503, "Discussions are unavailable. Please try again.") from error
+    rows = links.linked(target, MAX_LINKED)
     return LinkedDiscussions(
         target=target,
         items=[

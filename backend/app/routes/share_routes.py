@@ -7,15 +7,14 @@ from datetime import timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
-from mysql.connector import Error as DatabaseError
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from backend.app.auth import AuthenticatedWrite, CurrentUser
 from backend.app.data_controller.box_set_data_controller import BoxSetDataController
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.model.analysis import ApiError
 from backend.app.notifications import copy_name, notify
-from backend.app.routes.box_set_routes import UNAVAILABLE, Controller, access
+from backend.app.routes.box_set_routes import Controller, access
 from backend.app.sharing import EveryoneLevel, ShareLevel, allows, rank
 
 router = APIRouter(tags=["sharing"])
@@ -65,10 +64,7 @@ Users = Annotated[UserDataController, Depends(get_user_data_controller)]
 
 
 def _sharing(controller: BoxSetDataController, set_id: int, everyone: str) -> Sharing:
-    try:
-        rows = controller.shares(set_id)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    rows = controller.shares(set_id)
     return Sharing(
         everyone=everyone,
         shares=[
@@ -86,10 +82,7 @@ def search_users(
     user: CurrentUser, users: Users, q: Annotated[str, Query(min_length=2, max_length=255)]
 ) -> list[UserRef]:
     """Usernames starting with `q`, to share with. Logged-in users only; at most 10; never emails."""
-    try:
-        rows = users.search_usernames(q.strip(), 10, user.id)
-    except DatabaseError as error:
-        raise HTTPException(503, "User storage is unavailable.") from error
+    rows = users.search_usernames(q.strip(), 10, user.id)
     return [UserRef(**row) for row in rows]
 
 
@@ -118,16 +111,13 @@ def share(
         raise HTTPException(409, "The owner always has full access.")
     if user_id == user.id:
         raise HTTPException(409, "You cannot change your own access.")
-    try:
-        if record["permission"] != "owner" and "manage" in (
-            request.permission,
-            controller.share_of(set_id, user_id),
-        ):
-            raise HTTPException(403, OWNER_ONLY_MANAGE)
-        if not controller.set_share(set_id, user_id, request.permission, user.id):
-            raise HTTPException(404, "User not found.")
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    if record["permission"] != "owner" and "manage" in (
+        request.permission,
+        controller.share_of(set_id, user_id),
+    ):
+        raise HTTPException(403, OWNER_ONLY_MANAGE)
+    if not controller.set_share(set_id, user_id, request.permission, user.id):
+        raise HTTPException(404, "User not found.")
     can = {"view": "view it", "comment": "comment on it", "edit": "edit it", "manage": "manage it"}[
         request.permission
     ]
@@ -150,16 +140,13 @@ def unshare(
 ) -> Response:
     """Stop sharing the copy with someone. Anyone may also remove their own access."""
     record = access(controller, set_id, user, "view" if user_id == user.id else "manage")
-    try:
-        if (
-            user_id != user.id
-            and record["permission"] != "owner"
-            and controller.share_of(set_id, user_id) == "manage"
-        ):
-            raise HTTPException(403, OWNER_ONLY_MANAGE)
-        controller.remove_share(set_id, user_id)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    if (
+        user_id != user.id
+        and record["permission"] != "owner"
+        and controller.share_of(set_id, user_id) == "manage"
+    ):
+        raise HTTPException(403, OWNER_ONLY_MANAGE)
+    controller.remove_share(set_id, user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -169,10 +156,7 @@ def share_with_everyone(
 ) -> Sharing:
     """Every logged-in user's level on the copy: none, view, comment or edit."""
     access(controller, set_id, user, "manage")
-    try:
-        controller.set_everyone(set_id, request.permission)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    controller.set_everyone(set_id, request.permission)
     return _sharing(controller, set_id, request.permission)
 
 
@@ -181,10 +165,7 @@ def shared_with_me(
     user: CurrentUser, controller: Controller, limit: Annotated[int, Query(ge=1, le=200)] = 100
 ) -> list[SharedCopy]:
     """Other people's corrected copies you can open, most recently changed first."""
-    try:
-        rows = controller.shared_with(user.id, limit)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    rows = controller.shared_with(user.id, limit)
     copies = []
     for row in rows:
         everyone = row["everyone"] if row["everyone"] != "none" else None

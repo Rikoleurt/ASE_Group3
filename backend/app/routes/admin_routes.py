@@ -7,7 +7,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
-from mysql.connector import Error as DatabaseError
 
 from backend.app import training_export
 from backend.app.auth import Admin, AdminWrite, reviewer_from_env
@@ -51,10 +50,7 @@ def list_users(
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
 ) -> AdminUserPage:
-    try:
-        rows, total = controller.list_users(q.strip(), limit, offset)
-    except DatabaseError as error:
-        raise HTTPException(503, "User storage is unavailable.") from error
+    rows, total = controller.list_users(q.strip(), limit, offset)
     return AdminUserPage(items=[admin_user(row) for row in rows], total=total)
 
 
@@ -73,8 +69,6 @@ def set_roles(
         row = controller.set_roles(user_id, roles.admin, roles.reviewer)
     except LastAdmin as error:
         raise HTTPException(409, "The site needs at least one admin.") from error
-    except DatabaseError as error:
-        raise HTTPException(503, "User storage is unavailable.") from error
     if row is None:
         raise HTTPException(404, "User not found.")
     return admin_user(row)
@@ -102,14 +96,11 @@ def _export_data(
     accepted_only: bool = False,
     editions=None,
 ) -> tuple[list, list]:
-    try:
-        if accepted_only:
-            from backend.app.routes.edition_routes import accepted_copies  # noqa: PLC0415
+    if accepted_only:
+        from backend.app.routes.edition_routes import accepted_copies  # noqa: PLC0415
 
-            return accepted_copies(editions), corrections.export_approved()
-        return exports.copies(everyone), corrections.export_approved()
-    except DatabaseError as error:
-        raise HTTPException(503, "Correction storage is unavailable.") from error
+        return accepted_copies(editions), corrections.export_approved()
+    return exports.copies(everyone), corrections.export_approved()
 
 
 @router.get("/export/corrections", responses=DENIED)

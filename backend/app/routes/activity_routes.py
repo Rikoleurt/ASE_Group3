@@ -3,8 +3,7 @@ changed about each glyph of a tablet since you last opened it; opening a glyph c
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
-from mysql.connector import Error as DatabaseError
+from fastapi import APIRouter, Depends, Path, Response, status
 from pydantic import BaseModel, Field
 
 from backend.app.auth import AuthenticatedWrite, CurrentUser
@@ -14,7 +13,6 @@ from backend.app.model.analysis import ApiError
 router = APIRouter(tags=["activity"])
 Slug = Annotated[str, Path(pattern=r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$", max_length=64)]
 ERRORS = {code: {"model": ApiError} for code in (401, 403, 422, 503)}
-UNAVAILABLE = "Activity is unavailable. Please try again."
 
 
 def get_activity_data_controller() -> ActivityDataController:
@@ -39,10 +37,7 @@ def glyph_activity(slug: Slug, user: CurrentUser, activity: Activity) -> GlyphAc
     """Per glyph (by the scholars' position): others' glyph comments, and comments and saved
     changes on boxes that started as that sign in copies you can open, since you last opened it
     (the last two weeks for a glyph you never opened)."""
-    try:
-        return GlyphActivity(tablet=slug, counts=activity.glyph_activity(user.id, slug))
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    return GlyphActivity(tablet=slug, counts=activity.glyph_activity(user.id, slug))
 
 
 @router.post(
@@ -53,8 +48,5 @@ def glyph_activity(slug: Slug, user: CurrentUser, activity: Activity) -> GlyphAc
 )
 def glyph_seen(request: GlyphSeen, user: AuthenticatedWrite, activity: Activity) -> Response:
     """You opened this glyph: its bubble starts again from now."""
-    try:
-        activity.mark_seen(user.id, f"{request.tablet}:{request.position}")
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    activity.mark_seen(user.id, f"{request.tablet}:{request.position}")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

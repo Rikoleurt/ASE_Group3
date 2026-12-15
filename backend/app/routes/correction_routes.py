@@ -7,7 +7,6 @@ reviewer role (set on the admin page) or are named in SIGN_REVIEWERS (comma-sepa
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
-from mysql.connector import Error as DatabaseError
 
 from backend.app.auth import AuthenticatedWrite, CurrentUser, is_reviewer
 from backend.app.data_controller.correction_data_controller import (
@@ -76,22 +75,15 @@ def submit(
         proposed = catalogue_sign(request.proposed_sign)
         if proposed is None:
             raise HTTPException(422, "This sign is not in the sign catalogue.")
-    try:
-        saved = controller.detected_sign(user.id, analysis_id, request.sign_id)
-        if saved is None:
-            raise HTTPException(404, "Sign not found in this analysis.")
-        # The generic fallback model finds objects, not Linear A signs: nothing to train the reader on.
-        if not saved.trained:
-            raise HTTPException(
-                422, "Only signs read by the Linear A sign reader can be corrected."
-            )
-        if proposed is not None and sign_key(proposed) == sign_key(saved.sign.get("sign") or ""):
-            raise HTTPException(422, "This is already the model's reading.")
-        return controller.create(user.id, analysis_id, request, saved, proposed)
-    except DatabaseError as error:
-        raise HTTPException(
-            503, "Corrections cannot be saved right now. Please try again."
-        ) from error
+    saved = controller.detected_sign(user.id, analysis_id, request.sign_id)
+    if saved is None:
+        raise HTTPException(404, "Sign not found in this analysis.")
+    # The generic fallback model finds objects, not Linear A signs: nothing to train the reader on.
+    if not saved.trained:
+        raise HTTPException(422, "Only signs read by the Linear A sign reader can be corrected.")
+    if proposed is not None and sign_key(proposed) == sign_key(saved.sign.get("sign") or ""):
+        raise HTTPException(422, "This is already the model's reading.")
+    return controller.create(user.id, analysis_id, request, saved, proposed)
 
 
 @router.get(
@@ -102,10 +94,7 @@ def submit(
 def my_corrections(
     analysis_id: Identifier, user: CurrentUser, controller: CorrectionController
 ) -> list[SignCorrection]:
-    try:
-        return controller.list_for_analysis(user.id, analysis_id)
-    except DatabaseError as error:
-        raise HTTPException(503, "Corrections are unavailable.") from error
+    return controller.list_for_analysis(user.id, analysis_id)
 
 
 @router.get(
@@ -119,10 +108,7 @@ def review_queue(
     review_status: Annotated[ReviewStatus, Query(alias="status")] = "pending",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[SignCorrection]:
-    try:
-        return controller.list_by_status(review_status, limit)
-    except DatabaseError as error:
-        raise HTTPException(503, "Corrections are unavailable.") from error
+    return controller.list_by_status(review_status, limit)
 
 
 @router.post(
@@ -142,8 +128,6 @@ def review(
         raise HTTPException(403, "You cannot review your own correction.") from error
     except ReviewConflict as error:
         raise HTTPException(409, "This correction was already reviewed.") from error
-    except DatabaseError as error:
-        raise HTTPException(503, "Corrections are unavailable.") from error
     if reviewed is None:
         raise HTTPException(404, "Correction not found.")
     return reviewed
@@ -155,7 +139,4 @@ def review(
     responses={code: {"model": ApiError} for code in (401, 403, 503)},
 )
 def export(_reviewer: Reviewer, controller: CorrectionController) -> list[CorrectionExportTablet]:
-    try:
-        return controller.export_approved()
-    except DatabaseError as error:
-        raise HTTPException(503, "Corrections are unavailable.") from error
+    return controller.export_approved()

@@ -18,7 +18,6 @@ from fastapi import (
     Response,
     UploadFile,
 )
-from mysql.connector import Error as DatabaseError
 from PIL import Image, ImageDraw
 
 from backend.app import glyph_index, reading, sketch_search
@@ -380,10 +379,7 @@ def annotations(
     before: Annotated[int | None, Query(ge=1, le=2**64 - 1)] = None,
 ):
     response.headers["Cache-Control"] = "no-store"
-    try:
-        rows = controller.list_annotations(sign, limit, before)
-    except DatabaseError as error:
-        raise HTTPException(503, "Comment storage is unavailable.") from error
+    rows = controller.list_annotations(sign, limit, before)
     return AnnotationPage(
         items=rows[:limit], next_before=rows[limit - 1].id if len(rows) > limit else None
     )
@@ -415,16 +411,13 @@ def create_annotation(
     ]
     if wrong:
         raise HTTPException(422, f"Not occurrences of {sign}: {', '.join(wrong[:5])}")
-    try:
-        return controller.create_annotation(
-            user.id,
-            sign,
-            payload.body,
-            [(t.tablet, t.position) for t in payload.targets],
-            user.username,
-        )
-    except DatabaseError as error:
-        raise HTTPException(503, "The comment could not be saved. Please try again.") from error
+    return controller.create_annotation(
+        user.id,
+        sign,
+        payload.body,
+        [(t.tablet, t.position) for t in payload.targets],
+        user.username,
+    )
 
 
 @router.delete(
@@ -442,10 +435,7 @@ def delete_annotation(
     user: AuthenticatedWrite,
     controller: GlyphController,
 ):
-    try:
-        deleted = controller.delete_annotation(annotation_id, user.id)
-    except DatabaseError as error:
-        raise HTTPException(503, "The comment could not be deleted. Please try again.") from error
+    deleted = controller.delete_annotation(annotation_id, user.id)
     if not deleted:
         raise HTTPException(404, "Comment not found.")
     return Response(status_code=204)

@@ -4,7 +4,6 @@ from base64 import urlsafe_b64decode, urlsafe_b64encode
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response, Query, status
 from datetime import datetime, timedelta, timezone
 import secrets
-from mysql.connector import Error as DatabaseError
 from backend.app.auth import (CurrentUser, AuthenticatedWrite, COOKIE_NAME, SESSION_SECONDS,
                               cookie_secure, csrf_token, is_admin, is_reviewer, token_hash, require_ajax)
 from backend.app.model.user import SessionUser
@@ -88,13 +87,10 @@ def login(payload: UserLogin, user_data_controller: UserController, request: Req
         )
 
     token = secrets.token_urlsafe(32)
-    try:
-        if old_token := request.cookies.get(COOKIE_NAME):
-            user_data_controller.delete_session(token_hash(old_token))
-        user_data_controller.create_session(user.id, token_hash(token),
-                                            datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(seconds=SESSION_SECONDS))
-    except DatabaseError as error:
-        raise HTTPException(503, "Session storage is unavailable.") from error
+    if old_token := request.cookies.get(COOKIE_NAME):
+        user_data_controller.delete_session(token_hash(old_token))
+    user_data_controller.create_session(user.id, token_hash(token),
+                                        datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(seconds=SESSION_SECONDS))
     response.set_cookie(COOKIE_NAME, token, max_age=SESSION_SECONDS, httponly=True,
                         secure=cookie_secure(), samesite="lax", path="/")
     response.headers["Cache-Control"] = "no-store"
@@ -118,10 +114,7 @@ def me(request: Request, user: CurrentUser):
 
 @router.post("/logout", status_code=204, responses={401: {"model": ApiError}, 403: {"model": ApiError}, 503: {"model": ApiError}})
 def logout(request: Request, response: Response, user: AuthenticatedWrite, controller: UserController):
-    try:
-        controller.delete_session(token_hash(request.cookies[COOKIE_NAME]))
-    except DatabaseError as error:
-        raise HTTPException(503, "Session storage is unavailable.") from error
+    controller.delete_session(token_hash(request.cookies[COOKIE_NAME]))
     response.delete_cookie(COOKIE_NAME, path="/", secure=cookie_secure(), httponly=True, samesite="lax")
 
 
@@ -148,10 +141,7 @@ def history(user: CurrentUser, controller: HistoryController,
             before = (stamp, identifier)
         except (ValueError, UnicodeError) as error:
             raise HTTPException(422, "Invalid history cursor.") from error
-    try:
-        rows = controller.list_analyses(user.id, limit, before)
-    except DatabaseError as error:
-        raise HTTPException(503, "History storage is unavailable.") from error
+    rows = controller.list_analyses(user.id, limit, before)
     next_cursor = None
     if len(rows) > limit:
         last = rows[limit - 1]
@@ -163,10 +153,7 @@ def history(user: CurrentUser, controller: HistoryController,
             response_model_exclude_none=True,
             responses={401: {"model": ApiError}, 404: {"model": ApiError}, 503: {"model": ApiError}})
 def history_detail(analysis_id: Annotated[int, Path(gt=0, le=2**64 - 1)], user: CurrentUser, controller: HistoryController):
-    try:
-        result = controller.get_analysis(user.id, analysis_id)
-    except DatabaseError as error:
-        raise HTTPException(503, "History storage is unavailable.") from error
+    result = controller.get_analysis(user.id, analysis_id)
     if result is None:
         raise HTTPException(404, "Analysis not found.")
     return result
@@ -198,10 +185,7 @@ def get_username(user_id: Annotated[int, Path(gt=0)], user: CurrentUser, user_da
 @router.get("/me/analyses/{analysis_id}/comments", response_model=list[AnalysisComment],
             responses={401: {"model": ApiError}, 404: {"model": ApiError}, 503: {"model": ApiError}})
 def list_comments(analysis_id: Annotated[int, Path(gt=0, le=2**64 - 1)], user: CurrentUser, controller: HistoryController):
-    try:
-        result = controller.list_comments(user.id, analysis_id)
-    except DatabaseError as error:
-        raise HTTPException(503, "History storage is unavailable.") from error
+    result = controller.list_comments(user.id, analysis_id)
     if result is None:
         raise HTTPException(404, "Analysis not found.")
     return result
@@ -212,10 +196,7 @@ def list_comments(analysis_id: Annotated[int, Path(gt=0, le=2**64 - 1)], user: C
                         503: {"model": ApiError}})
 def add_comment(analysis_id: Annotated[int, Path(gt=0, le=2**64 - 1)], payload: CommentCreate,
                 user: AuthenticatedWrite, controller: HistoryController):
-    try:
-        result = controller.add_comment(user.id, analysis_id, payload.body)
-    except DatabaseError as error:
-        raise HTTPException(503, "History storage is unavailable.") from error
+    result = controller.add_comment(user.id, analysis_id, payload.body)
     if result is None:
         raise HTTPException(404, "Analysis not found.")
     return result
@@ -224,10 +205,7 @@ def add_comment(analysis_id: Annotated[int, Path(gt=0, le=2**64 - 1)], payload: 
 @router.delete("/me/comments/{comment_id}", status_code=204, response_class=Response,
                responses={401: {"model": ApiError}, 404: {"model": ApiError}, 503: {"model": ApiError}})
 def delete_comment(comment_id: Annotated[int, Path(gt=0, le=2**64 - 1)], user: AuthenticatedWrite, controller: HistoryController):
-    try:
-        deleted = controller.delete_comment(user.id, comment_id)
-    except DatabaseError as error:
-        raise HTTPException(503, "History storage is unavailable.") from error
+    deleted = controller.delete_comment(user.id, comment_id)
     if not deleted:
         raise HTTPException(404, "Comment not found.")
     return Response(status_code=204)

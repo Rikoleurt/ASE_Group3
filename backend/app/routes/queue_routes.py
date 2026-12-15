@@ -4,13 +4,12 @@ model's readings they draw on."""
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from mysql.connector import Error as DatabaseError
 from pydantic import BaseModel
 
 from backend.app import corpus, glyph_index, work_queues
 from backend.app.auth import CurrentUser
 from backend.app.model.analysis import ApiError
-from backend.app.routes.edition_routes import UNAVAILABLE, Editions, _editions
+from backend.app.routes.edition_routes import Editions, _editions
 
 router = APIRouter(tags=["work queues"])
 ERRORS = {code: {"model": ApiError} for code in (401, 422, 503)}
@@ -135,35 +134,28 @@ def disagreement(
         meta = {"built_at": data.get("built_at"), "model_version": data.get("model_version")}
     else:
         meta = {}
-        try:
-            tablets = _accepted(editions, editions.released_tablets())
-            rows = []
-            for slug, found in tablets.items():
-                row = (
-                    editions.release(found.accepted_release_id)
-                    if found.accepted_release_id
-                    else None
+        tablets = _accepted(editions, editions.released_tablets())
+        rows = []
+        for slug, found in tablets.items():
+            row = editions.release(found.accepted_release_id) if found.accepted_release_id else None
+            if row is None or slug not in index.slugs:
+                continue
+            scholars = [
+                {"id": sign.id, "box": sign.box.model_dump(), "sign": sign.sign}
+                for sign in corpus.scholar_signs(index, slug)
+            ]
+            if not scholars:
+                continue
+            counts = work_queues.compare(scholars, row["boxes"], "scholar", "edition")
+            rows.append(
+                DisagreementRow(
+                    slug=slug,
+                    tablet=index.slugs[slug],
+                    release_id=row["id"],
+                    edition_id=row["set_id"],
+                    **counts,
                 )
-                if row is None or slug not in index.slugs:
-                    continue
-                scholars = [
-                    {"id": sign.id, "box": sign.box.model_dump(), "sign": sign.sign}
-                    for sign in corpus.scholar_signs(index, slug)
-                ]
-                if not scholars:
-                    continue
-                counts = work_queues.compare(scholars, row["boxes"], "scholar", "edition")
-                rows.append(
-                    DisagreementRow(
-                        slug=slug,
-                        tablet=index.slugs[slug],
-                        release_id=row["id"],
-                        edition_id=row["set_id"],
-                        **counts,
-                    )
-                )
-        except DatabaseError as error:
-            raise HTTPException(503, UNAVAILABLE) from error
+            )
     rows.sort(key=lambda row: (-(row.differs + row.missing), -row.score, row.tablet))
     return DisagreementQueue(
         against=against, total=len(rows), items=rows[offset : offset + limit], **meta
@@ -206,10 +198,7 @@ def no_edition(
 ) -> TabletQueue:
     """Tablets with a drawing here but no released edition open to everyone, most signs first."""
     drawn, _missing = corpus.tablets(_index())
-    try:
-        released = set(editions.released_tablets())
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    released = set(editions.released_tablets())
     rows = sorted(
         (
             TabletRow(slug=t.slug, tablet=t.tablet, signs=t.signs)
@@ -228,10 +217,7 @@ def close_votes(
     """Tablets whose two most-backed releases are at most one vote apart, with no admin override:
     where one more vote decides the community edition."""
     index = _index()
-    try:
-        tablets = _accepted(editions, editions.released_tablets())
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    tablets = _accepted(editions, editions.released_tablets())
     rows = []
     for slug, found in tablets.items():
         if found.override is not None:

@@ -3,8 +3,7 @@
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from mysql.connector import Error as DatabaseError
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from backend.app.auth import AuthenticatedWrite, CurrentUser
@@ -13,7 +12,6 @@ from backend.app.data_controller.notification_data_controller import Notificatio
 
 router = APIRouter(tags=["notifications"])
 ERRORS = {code: {"model": ApiError} for code in (401, 403, 422, 503)}
-UNAVAILABLE = "Notifications are unavailable. Please try again."
 
 
 def get_notification_data_controller() -> NotificationDataController:
@@ -68,11 +66,8 @@ def list_notifications(
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     before: Annotated[int | None, Query(gt=0, le=2**64 - 1)] = None,
 ) -> NotificationPage:
-    try:
-        rows = notifications.page(user.id, limit, before)
-        unread = notifications.unread(user.id)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    rows = notifications.page(user.id, limit, before)
+    unread = notifications.unread(user.id)
     return NotificationPage(
         items=[_item(row) for row in rows[:limit]],
         next_before=rows[limit - 1]["id"] if len(rows) > limit else None,
@@ -82,17 +77,11 @@ def list_notifications(
 
 @router.get("/notifications/unread-count", response_model=Unread, responses=ERRORS)
 def unread_count(user: CurrentUser, notifications: Notifications) -> Unread:
-    try:
-        return Unread(unread=notifications.unread(user.id))
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    return Unread(unread=notifications.unread(user.id))
 
 
 @router.post("/notifications/read", response_model=Unread, responses=ERRORS)
 def mark_read(request: MarkRead, user: AuthenticatedWrite, notifications: Notifications) -> Unread:
     """Mark some of your notifications read (`ids`), or all of them."""
-    try:
-        notifications.mark_read(user.id, request.ids)
-        return Unread(unread=notifications.unread(user.id))
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    notifications.mark_read(user.id, request.ids)
+    return Unread(unread=notifications.unread(user.id))

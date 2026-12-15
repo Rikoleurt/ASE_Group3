@@ -2,7 +2,6 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from fastapi.responses import FileResponse
-from mysql.connector import Error as DatabaseError
 
 from backend.app.auth import AuthenticatedWrite, CurrentUser
 from backend.app.data_controller.community_data_controller import (
@@ -234,10 +233,7 @@ def symbol_image(analysis_id: DiscussionId, sign_id: SignId, controller: Mention
     responses={401: {"model": ApiError}},
 )
 def get_vote(discussion_id: DiscussionId, user: CurrentUser, controller: Controller):
-    try:
-        result = controller.get_vote(discussion_id, user.id)
-    except DatabaseError as error:
-        raise HTTPException(503, "Community storage is unavailable.") from error
+    result = controller.get_vote(discussion_id, user.id)
     if result is None:
         raise HTTPException(404, "Discussion not found.")
     return result
@@ -255,10 +251,7 @@ def get_vote(discussion_id: DiscussionId, user: CurrentUser, controller: Control
 def set_vote(
     discussion_id: DiscussionId, payload: VoteSet, user: AuthenticatedWrite, controller: Controller
 ):
-    try:
-        result = controller.set_vote(discussion_id, user.id, payload.value)
-    except DatabaseError as error:
-        raise HTTPException(503, "Community storage is unavailable.") from error
+    result = controller.set_vote(discussion_id, user.id, payload.value)
     if result is None:
         raise HTTPException(404, "Discussion not found.")
     return result

@@ -1,3 +1,4 @@
+import logging
 import os
 from contextlib import asynccontextmanager
 from threading import Thread
@@ -28,6 +29,7 @@ from backend.app.routes.share_routes import router as share_router
 from backend.app.routes.comment_routes import router as comment_router
 from backend.app.routes.community_routes import router as community_router
 
+log = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -64,7 +66,10 @@ app.include_router(comment_router)
 app.include_router(community_router)
 
 @app.exception_handler(DatabaseError)
-async def database_unavailable(_request, _error):
+async def database_unavailable(request, error):
+    """Every database failure in a request ends here: logged, and answered with one 503. Routes
+    do not catch them themselves."""
+    log.error("Database error on %s %s", request.method, request.url.path, exc_info=error)
     return JSONResponse(status_code=503, content={"detail": "Storage is unavailable. Please try again."},
                         headers={"Cache-Control": "no-store"})
 

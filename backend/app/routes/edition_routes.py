@@ -12,7 +12,6 @@
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response, status
-from mysql.connector import Error as DatabaseError
 
 from backend.app import corpus, edition_export, glyph_index
 from backend.app.auth import Admin, AdminWrite, AuthenticatedWrite, CurrentUser
@@ -43,7 +42,6 @@ router = APIRouter(tags=["editions"])
 Identifier = Annotated[int, Path(gt=0, le=2**64 - 1)]
 Slug = Annotated[str, Path(pattern=r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$", max_length=64)]
 ERRORS = {code: {"model": ApiError} for code in (401, 403, 404, 409, 422, 503)}
-UNAVAILABLE = "Editions are unavailable. Please try again."
 
 
 def get_edition_data_controller() -> EditionDataController:
@@ -147,11 +145,8 @@ def release_edition(
         "merged_from": [item.model_dump() for item in copy.merged_from],
         "contributors": sorted(set(copy.contributors) | {copy.owner}),
     }
-    try:
-        release_id = editions.create_release(set_id, user.id, snapshot)
-        return _release(editions.release(release_id))
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    release_id = editions.create_release(set_id, user.id, snapshot)
+    return _release(editions.release(release_id))
 
 
 @router.get("/box-sets/{set_id}/releases", response_model=list[ReleaseSummary], responses=ERRORS)
@@ -160,27 +155,18 @@ def edition_releases(
 ) -> list[ReleaseSummary]:
     """The releases of an edition you can see, newest first."""
     access(controller, set_id, user)
-    try:
-        return [_summary(row) for row in editions.releases_of(set_id)]
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    return [_summary(row) for row in editions.releases_of(set_id)]
 
 
 def _visible_release(release_id: int, request: Request, editions, controller) -> Release:
     """The release with its reading and citation; 404 unless its edition is open to everyone or the
     user can open it."""
-    try:
-        row = editions.release(release_id)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    row = editions.release(release_id)
     if row is None:
         raise HTTPException(404, "Release not found.")
     if row["everyone"] == "none":
         user = _optional_user(request)
-        try:
-            share = controller.share_of(row["set_id"], user.id) if user else None
-        except DatabaseError as error:
-            raise HTTPException(503, UNAVAILABLE) from error
+        share = controller.share_of(row["set_id"], user.id) if user else None
         if user is None or level_of(row["owner_id"], "none", user.id, share) is None:
             raise HTTPException(404, "Release not found.")
     release = _release(row, reading=True)
@@ -332,10 +318,7 @@ def accepted_copies(editions: EditionDataController) -> list[dict]:
 def tablet_editions(slug: Slug, request: Request, editions: Editions) -> TabletEditions:
     """The released editions of a tablet open to everyone, with their votes, the accepted one, any
     admin override and its reason, and whether you may vote."""
-    try:
-        return _editions(slug, editions, _optional_user(request))
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    return _editions(slug, editions, _optional_user(request))
 
 
 @router.put("/tablets/{slug}/vote", response_model=TabletEditions, responses=ERRORS)
@@ -343,35 +326,29 @@ def vote(
     slug: Slug, request: VoteRequest, user: AuthenticatedWrite, editions: Editions
 ) -> TabletEditions:
     """Back a release of this tablet (replacing your earlier choice for it)."""
-    try:
-        voting = _voting(editions, user)
-        if not voting.allowed:
-            raise HTTPException(403, voting.reason)
-        releases = {row["id"]: row for row in editions.tablet_releases(slug)}
-        if request.release_id not in releases:
-            raise HTTPException(404, "No such release of this tablet is open for voting.")
-        editions.vote(slug, user.id, request.release_id)
-        backed = releases[request.release_id]
-        notify(
-            [backed["owner_id"]],
-            "vote",
-            user.id,
-            f"{user.username} backed your edition of {tablet_name(slug)} (release {backed['number']}).",
-            f"/editions/{backed['id']}",
-            slug,
-        )
-        return _editions(slug, editions, user)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    voting = _voting(editions, user)
+    if not voting.allowed:
+        raise HTTPException(403, voting.reason)
+    releases = {row["id"]: row for row in editions.tablet_releases(slug)}
+    if request.release_id not in releases:
+        raise HTTPException(404, "No such release of this tablet is open for voting.")
+    editions.vote(slug, user.id, request.release_id)
+    backed = releases[request.release_id]
+    notify(
+        [backed["owner_id"]],
+        "vote",
+        user.id,
+        f"{user.username} backed your edition of {tablet_name(slug)} (release {backed['number']}).",
+        f"/editions/{backed['id']}",
+        slug,
+    )
+    return _editions(slug, editions, user)
 
 
 @router.delete("/tablets/{slug}/vote", response_model=TabletEditions, responses=ERRORS)
 def withdraw_vote(slug: Slug, user: AuthenticatedWrite, editions: Editions) -> TabletEditions:
-    try:
-        editions.unvote(slug, user.id)
-        return _editions(slug, editions, user)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    editions.unvote(slug, user.id)
+    return _editions(slug, editions, user)
 
 
 @router.put("/tablets/{slug}/edition-override", response_model=TabletEditions, responses=ERRORS)
@@ -380,24 +357,21 @@ def override(
 ) -> TabletEditions:
     """Choose the tablet's accepted edition over the vote (admins). The reason (at least 15
     characters) is shown to everyone with the admin's name; the votes stay visible."""
-    try:
-        releases = {row["id"]: row for row in editions.tablet_releases(slug)}
-        if request.release_id not in releases:
-            raise HTTPException(404, "No such release of this tablet is open to everyone.")
-        editions.set_override(slug, request.release_id, admin.id, request.comment)
-        chosen = releases[request.release_id]
-        notify(
-            {row["owner_id"] for row in releases.values()},
-            "override",
-            admin.id,
-            f"An admin ({admin.username}) chose {chosen['owner']}'s edition (release {chosen['number']}) as the "
-            f"accepted edition of {tablet_name(slug)}: {quote(request.comment, 160)}",
-            f"/tablets/{slug}",
-            slug,
-        )
-        return _editions(slug, editions, admin)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    releases = {row["id"]: row for row in editions.tablet_releases(slug)}
+    if request.release_id not in releases:
+        raise HTTPException(404, "No such release of this tablet is open to everyone.")
+    editions.set_override(slug, request.release_id, admin.id, request.comment)
+    chosen = releases[request.release_id]
+    notify(
+        {row["owner_id"] for row in releases.values()},
+        "override",
+        admin.id,
+        f"An admin ({admin.username}) chose {chosen['owner']}'s edition (release {chosen['number']}) as the "
+        f"accepted edition of {tablet_name(slug)}: {quote(request.comment, 160)}",
+        f"/tablets/{slug}",
+        slug,
+    )
+    return _editions(slug, editions, admin)
 
 
 @router.post(
@@ -407,29 +381,23 @@ def clear_override(
     slug: Slug, request: ClearOverride, admin: AdminWrite, editions: Editions
 ) -> TabletEditions:
     """Return the choice to the vote (admins), with a reason kept on record."""
-    try:
-        if not editions.clear_override(slug, admin.id, request.comment):
-            raise HTTPException(404, "This tablet has no override.")
-        notify(
-            {row["owner_id"] for row in editions.tablet_releases(slug)},
-            "override",
-            admin.id,
-            f"An admin ({admin.username}) returned the accepted edition of {tablet_name(slug)} to the vote: "
-            f"{quote(request.comment, 160)}",
-            f"/tablets/{slug}",
-            slug,
-        )
-        return _editions(slug, editions, admin)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    if not editions.clear_override(slug, admin.id, request.comment):
+        raise HTTPException(404, "This tablet has no override.")
+    notify(
+        {row["owner_id"] for row in editions.tablet_releases(slug)},
+        "override",
+        admin.id,
+        f"An admin ({admin.username}) returned the accepted edition of {tablet_name(slug)} to the vote: "
+        f"{quote(request.comment, 160)}",
+        f"/tablets/{slug}",
+        slug,
+    )
+    return _editions(slug, editions, admin)
 
 
 @router.get("/admin/users/{user_id}/voting", response_model=VotingRights, responses=ERRORS)
 def voting_rights(user_id: Identifier, admin: Admin, editions: Editions) -> VotingRights:
-    try:
-        rights = editions.voting_rights(user_id)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    rights = editions.voting_rights(user_id)
     if rights is None:
         raise HTTPException(404, "User not found.")
     return VotingRights(**rights)
@@ -444,17 +412,14 @@ def set_voting_rights(
     Admins cannot change their own."""
     if user_id == admin.id:
         raise HTTPException(422, "You cannot change your own voting rights.")
-    try:
-        if not editions.set_voting_rights(user_id, admin.id, request.can_vote, request.reason):
-            raise HTTPException(404, "User not found.")
-        notify(
-            [user_id],
-            "voting_rights",
-            admin.id,
-            f"An admin ({admin.username}) {'restored' if request.can_vote else 'removed'} your voting rights "
-            f"on editions: {quote(request.reason, 160)}",
-            None,
-        )
-        return VotingRights(**editions.voting_rights(user_id))
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    if not editions.set_voting_rights(user_id, admin.id, request.can_vote, request.reason):
+        raise HTTPException(404, "User not found.")
+    notify(
+        [user_id],
+        "voting_rights",
+        admin.id,
+        f"An admin ({admin.username}) {'restored' if request.can_vote else 'removed'} your voting rights "
+        f"on editions: {quote(request.reason, 160)}",
+        None,
+    )
+    return VotingRights(**editions.voting_rights(user_id))
