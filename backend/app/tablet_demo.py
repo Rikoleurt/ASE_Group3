@@ -123,9 +123,6 @@ def name_signs(result) -> list[list[dict]] | None:
     weights = active_classifier()
     if weights is None:
         return None
-    fraction_solver = str(ROOT / "fraction-solver")
-    if fraction_solver not in sys.path:
-        sys.path.insert(0, fraction_solver)  # as backend.app.reading does: not an installed package
     from la import reader
 
     boxes = [tuple(b) for b in result.boxes.xyxy.tolist()]
