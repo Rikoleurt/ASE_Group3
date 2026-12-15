@@ -1,12 +1,8 @@
 from scripts import pr_check
 
-POINTED = (
-    "### Task Description\n\nx\n\n### Story Points\n\n5\n\n### Sprint\n\n_No response_"
-)
+POINTED = "### Task Description\n\nx\n\n### Story Points\n\n5\n\n### Sprint\n\n_No response_"
 UNPOINTED = "### Story Points\n\n_No response_\n\n### Sprint\n\n_No response_"
-OLD_TEMPLATE = (
-    "## Story Points\n\nEstimated effort: [To be filled during sprint planning]"
-)
+OLD_TEMPLATE = "## Story Points\n\nEstimated effort: [To be filled during sprint planning]"
 
 
 def issue(body, state="open", **extra):
@@ -21,16 +17,11 @@ def test_closing_keywords_and_the_branch_number_both_link():
 def test_references_to_other_repositories_are_not_local_issues():
     body = "Closes other/project#25, closes Rikoleurt/ASE_Group3#7, fixes #8"
     assert pr_check.linked_issues(body, "", "Rikoleurt/ASE_Group3") == [7, 8]
-    assert (
-        pr_check.linked_issues("Closes other/project#25", "", "Rikoleurt/ASE_Group3")
-        == []
-    )
+    assert pr_check.linked_issues("Closes other/project#25", "", "Rikoleurt/ASE_Group3") == []
 
 
 def test_branch_alone_links_and_unrelated_numbers_do_not():
-    assert pr_check.linked_issues("See #99 for context", "66-reader-refinements") == [
-        66
-    ]
+    assert pr_check.linked_issues("See #99 for context", "66-reader-refinements") == [66]
     assert pr_check.linked_issues("", "ci-fix-main") == []
     assert pr_check.linked_issues(None, "") == []
 

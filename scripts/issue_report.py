@@ -39,9 +39,7 @@ def parent_of(issue: dict) -> int | None:
 def findings(issues: list[dict]) -> dict[str, list[dict]]:
     """Group the problems. Pull requests, and issues closed as not planned, are ignored."""
     issues = [
-        i
-        for i in issues
-        if "pull_request" not in i and i.get("state_reason") != "not_planned"
+        i for i in issues if "pull_request" not in i and i.get("state_reason") != "not_planned"
     ]
     tasks = [i for i in issues if kind(i) == "TASK"]
     children: dict[int, list[dict]] = {}
@@ -50,9 +48,7 @@ def findings(issues: list[dict]) -> dict[str, list[dict]]:
             children.setdefault(parent, []).append(task)
     return {
         "closed_unpointed": [
-            t
-            for t in tasks
-            if t["state"] == "closed" and story_points(t.get("body")) is None
+            t for t in tasks if t["state"] == "closed" and story_points(t.get("body")) is None
         ],
         "stories_ready": [
             i
@@ -63,9 +59,7 @@ def findings(issues: list[dict]) -> dict[str, list[dict]]:
             and all(c["state"] == "closed" for c in children[i["number"]])
         ],
         "open_unpointed": [
-            t
-            for t in tasks
-            if t["state"] == "open" and story_points(t.get("body")) is None
+            t for t in tasks if t["state"] == "open" and story_points(t.get("body")) is None
         ],
     }
 

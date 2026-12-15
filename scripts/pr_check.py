@@ -73,9 +73,7 @@ def problems(links: list[int], fetch) -> list[str]:
             if issue.get("state") != "open":
                 found.append(f"#{number} is {issue.get('state')}, not open.")
             if story_points(issue.get("body") or "") is None:
-                found.append(
-                    f"#{number} has no story points. Fill in its Story Points field."
-                )
+                found.append(f"#{number} has no story points. Fill in its Story Points field.")
     return found
 
 
@@ -106,9 +104,7 @@ def main() -> int:
         for problem in found:
             print(f"::warning title=PR link check::{problem}")
     else:
-        lines.append(
-            f"Linked to {', '.join(f'#{n}' for n in links)}: open and pointed."
-        )
+        lines.append(f"Linked to {', '.join(f'#{n}' for n in links)}: open and pointed.")
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as stream:
             stream.write("\n".join(lines) + "\n")
