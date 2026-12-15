@@ -15,10 +15,9 @@ from backend.app.main import app
 from backend.app.model.box_set import MAX_BOXES, EditBox
 from backend.app.rate_limit import RateLimit
 from backend.app.routes.admin_routes import get_correction_controller, get_export_data_controller
-from backend.app.routes.box_set_routes import get_box_set_data_controller
 from backend.app.routes.admin_routes import get_user_data_controller as admin_users
 from backend.tests.test_admin import logged_in
-from backend.tests.test_box_sets import FakeController, login
+from backend.tests.test_box_sets import FakeController, login, use_fake
 from backend.tests.test_history import png, result
 from backend.tests.test_training_export import copies
 
@@ -56,7 +55,7 @@ def test_failed_logins_are_limited_per_account(monkeypatch):
 def test_comments_are_limited_per_person(monkeypatch):
     controller = FakeController()
     controller.create_from_analysis(7, 12)
-    app.dependency_overrides[get_box_set_data_controller] = lambda: controller
+    use_fake(controller)
     try:
         with login(monkeypatch) as owner:
             for number in range(10):
@@ -229,7 +228,7 @@ def shared(monkeypatch):
     controller.create_from_analysis(7, 12)
     controller.share_rows[(1, 8)] = "manage"
     controller.share_rows[(1, 9)] = "edit"
-    app.dependency_overrides[get_box_set_data_controller] = lambda: controller
+    use_fake(controller)
     yield controller
     app.dependency_overrides.clear()
 
@@ -273,7 +272,7 @@ def test_undoing_a_delete_respects_the_box_limit_and_the_catalogue():
 def test_undoing_an_undo_puts_the_change_back_in_effect(monkeypatch):
     controller = FakeController()
     controller.create_from_analysis(7, 12)
-    app.dependency_overrides[get_box_set_data_controller] = lambda: controller
+    use_fake(controller)
     try:
         with login(monkeypatch) as owner:
             saved = owner.patch(
@@ -303,7 +302,7 @@ def test_a_copy_deleted_during_a_save_is_404_not_500(monkeypatch):
 
     controller = FakeController()
     controller.create_from_analysis(7, 12)
-    app.dependency_overrides[get_box_set_data_controller] = lambda: controller
+    use_fake(controller)
 
     def gone(*args, **kwargs):
         controller.sets.clear()

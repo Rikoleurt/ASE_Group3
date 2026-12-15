@@ -7,10 +7,11 @@ delete their own comment, and the owner and managers can delete any (to moderate
 from datetime import timezone
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 from pydantic import BaseModel, Field, field_validator
 
 from backend.app.auth import AuthenticatedWrite, CurrentUser
+from backend.app.data_controller.box_comment_data_controller import BoxCommentDataController
 from backend.app.model.analysis import ApiError
 from backend.app.model.box_set import Author
 from backend.app.notifications import copy_name, notify, quote
@@ -22,6 +23,13 @@ from backend.app.sharing import allows
 router = APIRouter(tags=["box set comments"])
 Identifier = Annotated[int, Path(gt=0, le=2**64 - 1)]
 ERRORS = {code: {"model": ApiError} for code in (401, 403, 404, 503)}
+
+
+def get_box_comment_data_controller() -> BoxCommentDataController:
+    return BoxCommentDataController()
+
+
+Comments = Annotated[BoxCommentDataController, Depends(get_box_comment_data_controller)]
 
 
 class CommentCreate(BaseModel):
@@ -65,12 +73,13 @@ def list_comments(
     set_id: Identifier,
     user: CurrentUser,
     controller: Controller,
+    comments: Comments,
     box_id: Annotated[int | None, Query(gt=0, le=2**64 - 1)] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 500,
 ) -> list[Comment]:
     """The copy's newest comments (500 at most), oldest first; with box_id, only that box's thread."""
     record = access(controller, set_id, user)
-    rows = controller.comments(set_id, box_id, limit)
+    rows = comments.comments(set_id, box_id, limit)
     moderator = allows(record["permission"], "manage")
     return [_comment(row, user.id, moderator) for row in rows]
 
@@ -82,7 +91,11 @@ def list_comments(
     responses={**ERRORS, 422: {"model": ApiError}},
 )
 def add_comment(
-    set_id: Identifier, request: CommentCreate, user: AuthenticatedWrite, controller: Controller
+    set_id: Identifier,
+    request: CommentCreate,
+    user: AuthenticatedWrite,
+    controller: Controller,
+    comments: Comments,
 ) -> Comment:
     record = access(controller, set_id, user, "comment")
     COMMENTS.check(f"user:{user.id}", "You are commenting very quickly. Please wait a minute.")
@@ -90,7 +103,7 @@ def add_comment(
         box["id"] == request.box_id and not box["deleted"] for box in record["boxes"]
     ):
         raise HTTPException(422, f"Box {request.box_id} is not on this copy.")
-    row = controller.add_comment(set_id, request.box_id, user.id, request.body)
+    row = comments.add_comment(set_id, request.box_id, user.id, request.body)
     COMMENTS.record(f"user:{user.id}")
     notify(
         [record["owner_id"]],
@@ -109,13 +122,17 @@ def add_comment(
     responses=ERRORS,
 )
 def delete_comment(
-    set_id: Identifier, comment_id: Identifier, user: AuthenticatedWrite, controller: Controller
+    set_id: Identifier,
+    comment_id: Identifier,
+    user: AuthenticatedWrite,
+    controller: Controller,
+    comments: Comments,
 ) -> Response:
     record = access(controller, set_id, user)
-    found = controller.comment(set_id, comment_id)
+    found = comments.comment(set_id, comment_id)
     if found is None:
         raise HTTPException(404, "Comment not found.")
     if found["author_id"] != user.id and not allows(record["permission"], "manage"):
         raise HTTPException(403, "You can only delete your own comments.")
-    controller.delete_comment(comment_id)
+    comments.delete_comment(comment_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
