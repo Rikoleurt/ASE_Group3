@@ -299,12 +299,3 @@ class CorrectionDataController(DataController):
 
     def _select(self, query: str, params: tuple) -> list[SignCorrection]:
         return [_correction(row) for row in self._rows(query, params)]
-
-    def _rows(self, query: str, params: tuple) -> list[dict]:
-        with self.connection() as connection:
-            cursor = connection.cursor(dictionary=True)
-            try:
-                cursor.execute(query, params)
-                return cursor.fetchall()
-            finally:
-                cursor.close()

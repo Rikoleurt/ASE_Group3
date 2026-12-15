@@ -32,3 +32,13 @@ class DataController:
             raise
         finally:
             connection.close()
+
+    def _rows(self, query: str, params: tuple, fetch: bool = True) -> list[dict]:
+        """Run one statement on its own connection; its rows as dicts, or [] when not fetching."""
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                cursor.execute(query, params)
+                return cursor.fetchall() if fetch else []
+            finally:
+                cursor.close()

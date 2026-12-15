@@ -64,15 +64,6 @@ class NotificationDataController(DataController):
             params += tuple(ids)
         self._rows(query, params, fetch=False)
 
-    def _rows(self, query: str, params: tuple, fetch: bool = True) -> list[dict]:
-        with self.connection() as connection:
-            cursor = connection.cursor(dictionary=True)
-            try:
-                cursor.execute(query, params)
-                return cursor.fetchall() if fetch else []
-            finally:
-                cursor.close()
-
 
 def tablet_name(slug: str | None) -> str:
     return slug.replace("-", " ") if slug else "a tablet"
