@@ -1,9 +1,9 @@
-import os
 from contextlib import contextmanager
 from typing import Iterator
 
 import mysql.connector
 from mysql.connector.connection import MySQLConnection
+from backend.app.settings import settings
 
 
 class DataController:
@@ -12,14 +12,7 @@ class DataController:
     """
 
     def __init__(self) -> None:
-        self.config = {
-            "host": os.getenv("MYSQL_HOST", "127.0.0.1"),
-            "port": int(os.getenv("MYSQL_PORT", "3306")),
-            "user": os.getenv("MYSQL_USER", "ase"),
-            "password": os.getenv("MYSQL_PASSWORD", "ase"),
-            "database": os.getenv("MYSQL_DATABASE", "ase3"),
-            "connection_timeout": 5,
-        }
+        self.config = {**settings.mysql, "connection_timeout": 5}
 
     @contextmanager
     def connection(self) -> Iterator[MySQLConnection]:

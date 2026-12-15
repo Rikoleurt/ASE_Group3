@@ -15,14 +15,14 @@ The offline file, models/disagreement.json:
 """
 
 import json
-import os
 from pathlib import Path
 from threading import Lock
 
 from backend.app import box_matching
+from backend.app.settings import settings
 
 ROOT = Path(__file__).resolve().parents[2]
-DISAGREEMENT = Path(os.getenv("DISAGREEMENT_FILE", ROOT / "models" / "disagreement.json"))
+DISAGREEMENT = settings.disagreement_file
 LOW_CONFIDENCE = 50.0  # percent: model signs below this are queued
 BUILD_HINT = "Build it with: python scripts/build_disagreement.py"
 

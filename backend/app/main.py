@@ -1,5 +1,4 @@
 import logging
-import os
 from contextlib import asynccontextmanager
 from threading import Thread
 
@@ -8,6 +7,7 @@ from fastapi.responses import JSONResponse
 from mysql.connector import Error as DatabaseError
 from backend.app import tablet_demo
 from backend.app.services.errors import ServiceError
+from backend.app.settings import settings
 from backend.app.routes.reading_routes import router as reading_router
 from backend.app.routes.tablet_demo_routes import router as tablet_demo_router
 from backend.app.routes.user_routes import router as user_router
@@ -37,7 +37,7 @@ log = logging.getLogger(__name__)
 async def lifespan(_app: FastAPI):
     # Loading the models takes ~20-60 s on CPU; do it in the background at startup
     # so the first upload doesn't wait. PRELOAD_MODELS=0 turns it off (tests do).
-    if os.getenv("PRELOAD_MODELS", "1") != "0":
+    if settings.preload_models:
         Thread(target=tablet_demo.warm_up, name="warm-up", daemon=True).start()
     yield
 

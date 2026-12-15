@@ -1,6 +1,5 @@
 """Private tablet files. Only authorized API routes expose these files."""
 
-import os
 import re
 from io import BytesIO
 from math import ceil, floor, isfinite
@@ -10,6 +9,7 @@ from uuid import uuid4
 from PIL import Image
 
 from backend.app.model.analysis import Box
+from backend.app.settings import settings
 
 
 def crop_symbol(key: str, box: Box) -> bytes:
@@ -37,10 +37,7 @@ def crop_symbol(key: str, box: Box) -> bytes:
 def image_path(key: str) -> Path:
     if not re.fullmatch(r"[0-9a-f]{32}\.(png|jpg)", key):
         raise ValueError("Invalid image key")
-    root = Path(
-        os.getenv("TABLET_STORAGE_DIR", Path(__file__).resolve().parents[2] / "storage" / "tablets")
-    )
-    return root.resolve() / key
+    return settings.tablet_storage_dir.resolve() / key
 
 
 def store_image(content: bytes, image_format: str) -> str:

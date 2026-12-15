@@ -2,7 +2,6 @@
 
 import hashlib
 import hmac
-import os
 from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, Request, Response
@@ -10,6 +9,7 @@ from fastapi.security import APIKeyCookie
 
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.model.user import UserPublic
+from backend.app.settings import settings
 
 COOKIE_NAME = "ase_session"
 SESSION_SECONDS = 86400
@@ -25,7 +25,7 @@ def csrf_token(token: str) -> str:
 
 
 def cookie_secure() -> bool:
-    return os.getenv("SESSION_COOKIE_SECURE", "1") != "0"
+    return settings.session_cookie_secure
 
 
 def require_ajax(x_requested_with: Annotated[str | None, Header()] = None):
@@ -60,12 +60,7 @@ def optional_user(request: Request) -> UserPublic | None:
 
 def reviewer_from_env(username: str) -> bool:
     """Named in SIGN_REVIEWERS (comma-separated, case-insensitive), the setting #52 started with."""
-    reviewers = {
-        name.strip().casefold()
-        for name in os.getenv("SIGN_REVIEWERS", "").split(",")
-        if name.strip()
-    }
-    return username.casefold() in reviewers
+    return username.casefold() in settings.sign_reviewers
 
 
 def is_reviewer(user: UserPublic) -> bool:
