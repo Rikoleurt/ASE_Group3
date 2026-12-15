@@ -13,6 +13,7 @@ from backend.app.auth import Admin, AdminWrite, reviewer_from_env
 from backend.app.data_controller.correction_data_controller import CorrectionDataController
 from backend.app.data_controller.user_data_controller import LastAdmin, UserDataController
 from backend.app.data_controller.export_data_controller import ExportDataController
+from backend.app.services.editions import accepted_copies
 from backend.app.model.analysis import ApiError
 from backend.app.model.user import AdminUser, AdminUserPage, RoleUpdate
 from backend.app.routes.edition_routes import (
@@ -97,8 +98,6 @@ def _export_data(
     editions=None,
 ) -> tuple[list, list]:
     if accepted_only:
-        from backend.app.routes.edition_routes import accepted_copies  # noqa: PLC0415
-
         return accepted_copies(editions), corrections.export_approved()
     return exports.copies(everyone), corrections.export_approved()
 

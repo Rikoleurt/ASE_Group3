@@ -9,7 +9,8 @@ from pydantic import BaseModel
 from backend.app import corpus, glyph_index, work_queues
 from backend.app.auth import CurrentUser
 from backend.app.model.analysis import ApiError
-from backend.app.routes.edition_routes import Editions, _editions
+from backend.app.routes.edition_routes import Editions
+from backend.app.services.editions import tablet_editions
 
 router = APIRouter(tags=["work queues"])
 ERRORS = {code: {"model": ApiError} for code in (401, 422, 503)}
@@ -104,7 +105,7 @@ def _index() -> glyph_index.GlyphIndex:
 
 
 def _accepted(editions, slugs: list[str]) -> dict[str, object]:
-    return {slug: _editions(slug, editions, None) for slug in slugs}
+    return {slug: tablet_editions(slug, editions, None) for slug in slugs}
 
 
 @router.get("/queues/disagreement", response_model=DisagreementQueue, responses=ERRORS)
