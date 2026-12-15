@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from backend.app.data_controller.box_edit_data_controller import BoxEditDataController
 from backend.app import tablet_demo
 from backend.app.box_edits import EditError, MARK_DEFAULTS, marks_of, plan, same, state
 from backend.app.model.box_set import UpdateBox
@@ -173,7 +174,7 @@ def test_sql_writes_marks_with_each_change(monkeypatch):
         ]
     ]
     change = UpdateBox(op="update", box_id=5, marks={"damage": "partial"})
-    assert controller.apply(1, 7, 0, [change], KNOWN) == 1
+    assert BoxEditDataController().apply(1, 7, 0, [change], KNOWN) == 1
     statements = [call.args for call in cursor.execute.call_args_list]
     update = next(args for args in statements if args[0].startswith("UPDATE box SET"))
     assert "marks = %s" in update[0] and json.loads(update[1][6])["damage"] == "partial"
