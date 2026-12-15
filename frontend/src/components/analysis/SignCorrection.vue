@@ -6,7 +6,6 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { sessionFetch } from '../../state/session'
 import SignPreview from '../signs/SignPreview.vue'
 import { searchSigns } from '../signs/signSearch'
-import './linearA.css'
 
 const props = defineProps({
   sign: { type: Object, required: true },

@@ -124,7 +124,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="mx-auto max-w-5xl px-6 py-10">
+  <main class="page-layout max-w-5xl">
     <RouterLink to="/community" class="underline">← Community</RouterLink>
     <LoadingIndicator v-if="loading" class="mt-6" label="Loading discussion…" />
     <p v-if="error" role="alert" class="mt-6 text-conf-low">{{ error }}</p>
@@ -239,15 +239,15 @@ onBeforeUnmount(() => {
           <h2 class="text-xl font-bold">Model analysis</h2>
           <p class="mt-4">{{ discussion.result.summary }}</p>
           <dl class="mt-4 divide-y divide-ink/10">
-            <div class="flex justify-between gap-4 py-3">
+            <div class="detail-row py-3">
               <dt>Interpretation</dt>
               <dd class="break-words">{{ discussion.result.symbol_interpretation }}</dd>
             </div>
-            <div class="flex justify-between gap-4 py-3">
+            <div class="detail-row py-3">
               <dt>Confidence</dt>
               <dd>{{ round(discussion.result.confidence, 2) }}%</dd>
             </div>
-            <div class="flex justify-between gap-4 py-3">
+            <div class="detail-row py-3">
               <dt>Processing time</dt>
               <dd>{{ discussion.result.time_taken }} s</dd>
             </div>

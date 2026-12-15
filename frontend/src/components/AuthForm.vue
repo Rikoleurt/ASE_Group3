@@ -84,7 +84,7 @@ async function submit() {
             required
             maxlength="255"
             :disabled="pending"
-            class="w-full rounded-lg border border-ink/30 bg-white px-3 py-2.5 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
+            class="form-control"
           />
         </div>
 
@@ -101,7 +101,7 @@ async function submit() {
             pattern=".*\S.*"
             title="Enter a username with at least one non-space character."
             :disabled="pending"
-            class="w-full rounded-lg border border-ink/30 bg-white px-3 py-2.5 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
+            class="form-control"
           />
         </div>
 
@@ -116,7 +116,7 @@ async function submit() {
             required
             maxlength="1024"
             :disabled="pending"
-            class="w-full rounded-lg border border-ink/30 bg-white px-3 py-2.5 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
+            class="form-control"
           />
         </div>
 

@@ -33,7 +33,7 @@ function ended() {
 </script>
 
 <template>
-  <main class="mx-auto max-w-6xl px-6 py-10">
+  <main class="page-layout max-w-6xl">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 class="text-3xl font-bold">Tutorials</h1>

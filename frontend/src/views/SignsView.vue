@@ -7,7 +7,6 @@ import SignPreview from '../components/signs/SignPreview.vue'
 import SketchPad from '../components/signs/SketchPad.vue'
 import { searchSigns } from '../components/signs/signSearch'
 import { useCatalogue } from '../composables/useCatalogue'
-import '../components/analysis/linearA.css'
 
 const router = useRouter()
 const CATALOGUE = useCatalogue()
@@ -22,7 +21,7 @@ function open(sign) {
 </script>
 
 <template>
-  <main class="mx-auto max-w-6xl px-6 py-10">
+  <main class="page-layout max-w-6xl">
     <h1 class="text-3xl font-bold">Find a sign</h1>
     <p class="mt-1 text-ink/80">
       Type a sign's number, reading or name, or draw it if you only remember its shape.

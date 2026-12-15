@@ -1,0 +1,49 @@
+@reference "../../main.css";
+
+.upload-zone {
+  @apply flex flex-col items-center gap-4 rounded-3xl border-2 border-dashed border-ink/60 bg-card px-6 py-16 text-center transition-colors;
+}
+
+.upload-zone.is-dragging {
+  @apply border-accent bg-accent/10;
+}
+
+.upload-browse {
+  @apply cursor-pointer rounded bg-bar px-8 py-1.5 font-medium hover:brightness-95 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent;
+}
+
+.analysis-progress {
+  @apply flex flex-col items-center gap-6 py-24 text-center;
+}
+
+.analysis-spinner {
+  @apply h-14 w-14 animate-spin rounded-full border-4 border-ink/20 border-t-accent;
+}
+
+.analysis-card {
+  @apply rounded-3xl bg-card p-6 md:flex-1;
+}
+
+.correct-boxes-button {
+  @apply mx-auto mt-6 block cursor-pointer rounded bg-bar px-5 py-1.5 font-semibold hover:brightness-95 disabled:opacity-60;
+}
+
+.analysis-history-link {
+  @apply mx-auto mt-6 block w-fit text-center underline;
+}
+
+.analysis-share {
+  text-align: center;
+}
+
+.analysis-share :deep(form) {
+  text-align: start;
+}
+
+.analysis-share :deep(.share-actions) {
+  @apply flex-wrap justify-center;
+}
+
+.new-analysis-button {
+  @apply mx-auto mt-8 block cursor-pointer rounded bg-bar px-6 py-1.5 hover:brightness-95;
+}

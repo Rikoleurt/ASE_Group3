@@ -11,7 +11,61 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function render(fetch = vi.fn().mockResolvedValue(response())) {
+const reading = {
+  id: 'HT 13',
+  site: 'Haghia Triada',
+  period: 'LM IB',
+  scribe: 'HT Scribe 8',
+  url: 'https://lineara.eu/documents/HT-13/',
+  lines: [
+    { number: 2, tokens: [
+      { kind: 'sign', text: 're' }, { kind: 'sign', text: 'za' }, { kind: 'number', text: '5' },
+      { kind: 'damage', text: '[ ]' }, { kind: 'fraction', text: 'J', value: '1/2' },
+    ] },
+    { number: 8, tokens: [{ kind: 'sign', text: 'ku' }, { kind: 'sign', text: 'ro' }, { kind: 'number', text: '130' }] },
+  ],
+  sections: [{
+    entries: [
+      { line: 2, word: 're-za', quantity: { value: '11/2', damaged: true } },
+      { line: 4, word: 'te-ki', quantity: { value: '251/2', damaged: false } },
+    ],
+    total: { line: 8, marker: 'ku-ro', quantity: { integer: 130, value: '261/2' } },
+    integer_sum: 130,
+    entries_value: '131',
+    residual: '-1/2',
+    verdict: 'OVERFULL',
+    means: 'Entries exceed an intact total; a break cannot subtract.',
+  }],
+  upstream_arithmetic: { status: 'balances', detail: 'integers balance 130 = 130' },
+  credit: { licence: 'CC BY-NC-SA 4.0', url: 'https://creativecommons.org/licenses/by-nc-sa/4.0/', text: 'From SigLA.' },
+}
+
+const fractionSigns = {
+  available: true,
+  references: 306,
+  signs: [
+    { position: 9, transcribed: { label: 'J' }, correct: true, image: '/tablets/HT-13/signs/9.png',
+      guesses: [{ label: 'J' }, { label: 'D' }, { label: 'B' }] },
+    { position: 14, transcribed: { label: 'J' }, correct: false, image: '/tablets/HT-13/signs/14.png',
+      guesses: [{ label: 'D' }, { label: 'J' }] },
+  ],
+}
+
+function api({ predict = () => response(), readingOk = true, fractions = fractionSigns } = {}) {
+  return vi.fn(async (url) => {
+    if (url === '/api/tablet-demo/ht13/predictions') return predict()
+    if (url === '/api/tablets/HT-13/reading') return readingOk ? { ok: true, json: async () => reading } : { ok: false, status: 503 }
+    if (url === '/api/tablets/HT-13/fraction-signs') return { ok: true, json: async () => fractions }
+    if (url.startsWith('/api/glyphs/characters?')) return { ok: true, json: async () => ({ A707: 'X' }) }
+    if (url.includes('/occurrences?')) return { ok: true, json: async () => ({ total: 0, items: [] }) }
+    if (url.includes('/annotations')) return { ok: true, json: async () => ({ items: [], next_before: null }) }
+    if (url === '/api/users/me') return { ok: false, status: 401 }
+    throw new Error(`unexpected ${url}`)
+  })
+}
+
+async function render(options) {
+  const fetch = api(options)
   vi.stubGlobal('fetch', fetch)
   wrapper = mount(TabletDemoView)
   await flushPromises()
@@ -19,7 +73,7 @@ async function render(fetch = vi.fn().mockResolvedValue(response())) {
 }
 
 describe('HT13 demo', () => {
-  it('loads real predictions on the left and preserves the original cards on the right', async () => {
+  it('requests one prediction and shows its boxes beside the published reading', async () => {
     const fetch = await render()
     expect(fetch).toHaveBeenCalledWith('/api/tablet-demo/ht13/predictions')
     const image = wrapper.get('img')
@@ -30,16 +84,13 @@ describe('HT13 demo', () => {
     expect([box.attributes('x'), box.attributes('y'), box.attributes('width'), box.attributes('height')].map(Number))
       .toEqual([10, 20, 30, 40].map((v) => expect.closeTo(v, 5)))
     const right = wrapper.findAll('main > section')[1]
-    expect(right.findAll('li')).toHaveLength(6)
-    expect(right.findAll('li').map((card) => card.get('p').text())).toEqual([
-      'Symbol: ha', 'Symbol: lo', 'Symbol: sa', 'Symbol: es', 'Symbol: an', 'Symbol: en',
-    ])
-    expect(right.get('button').text()).toBe('Learn More')
-    expect(right.text()).not.toContain('object')
+    expect(fetch.mock.calls.filter(([url]) => url.endsWith('/predictions'))).toHaveLength(1)
+    expect(right.get('#transcription-title').text()).toBe('Transcription')
+    expect(right.get('[data-testid="verdict"]').text()).toContain('Does not balance')
   })
 
   it('shows the empty prediction message below the tablet and preserves the right panel', async () => {
-    await render(vi.fn().mockResolvedValue(response([])))
+    await render({ predict: () => response([]) })
     await wrapper.get('img').trigger('load')
     const [left, right] = wrapper.findAll('main > section')
     const status = left.get('[role="status"]')
@@ -47,12 +98,12 @@ describe('HT13 demo', () => {
     expect(status.element.previousElementSibling.contains(left.get('img').element)).toBe(true)
     expect(right.text()).not.toContain('No detections found')
     expect(wrapper.findAll('[data-testid="sign-box"]')).toHaveLength(0)
-    expect(wrapper.findAll('li')).toHaveLength(6)
+    expect(right.get('h1').text()).toBe('HT 13')
   })
 
   it('shows inference loading separately from image loading', async () => {
     let resolve
-    await render(vi.fn().mockReturnValue(new Promise((done) => { resolve = done })))
+    await render({ predict: () => new Promise((done) => { resolve = done }) })
     await wrapper.get('img').trigger('load')
     expect(wrapper.get('[role="status"]').text()).toBe('Loading predictions…')
     expect(wrapper.text()).not.toContain('No detections found')
@@ -62,38 +113,35 @@ describe('HT13 demo', () => {
   })
 
   it('allows retry after a prediction failure', async () => {
-    const fetch = await render(vi.fn().mockResolvedValue({ ok: false, status: 503 }))
+    const predict = vi.fn().mockResolvedValueOnce({ ok: false, status: 503 }).mockResolvedValue(response())
+    const fetch = await render({ predict })
     expect(wrapper.get('[role="alert"]').text()).toContain('could not be loaded')
-    fetch.mockResolvedValue(response())
+    expect(wrapper.get('#transcription-title').exists()).toBe(true)
     await wrapper.get('button').trigger('click')
     await flushPromises()
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(predict).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls.filter(([url]) => url.endsWith('/reading'))).toHaveLength(1)
     await wrapper.get('img').trigger('load')
     expect(wrapper.findAll('[data-testid="sign-box"]')).toHaveLength(1)
   })
 
   it('handles network errors', async () => {
-    await render(vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    await render({ predict: vi.fn().mockRejectedValue(new TypeError('Failed to fetch')) })
     expect(wrapper.get('[role="alert"]').text()).toContain('Unable to reach the server')
   })
 
-  it('uses the existing image error placeholders when an image fails', async () => {
+  it('keeps the reading visible if the tablet image fails', async () => {
     await render()
     await wrapper.get('img').trigger('error')
     expect(wrapper.get('[role="alert"]').text()).toContain('issue loading the tablet image')
     expect(wrapper.find('[data-testid="sign-box"]').exists()).toBe(false)
-    expect(wrapper.get('li').text()).toContain('issue loading the symbol image')
+    expect(wrapper.get('#transcription-title').text()).toBe('Transcription')
   })
 
   it('opens the other-tablets pane from a box activated with Enter', async () => {
     const named = [{ ...predictions[0], candidates: [{ sign: 'AB77', label: 'ka', roles: [], probability: 90 }] }]
-    const fetch = vi.fn(async (url) => {
-      if (url.includes('/occurrences')) return { ok: true, json: async () => ({ sign: 'AB77', total: 0, limit: 30, offset: 0, ranked_by: 'glyph', items: [], credit: null }) }
-      if (url.includes('/annotations')) return { ok: true, json: async () => ({ items: [], next_before: null }) }
-      if (url === '/api/users/me') return { ok: false, status: 401, json: async () => ({}) }
-      return response(named)
-    })
-    await render(fetch)
+    const fetch = await render({ predict: () => response(named) })
     await wrapper.get('img').trigger('load')
     expect(wrapper.find('[data-testid="glyph-pane"]').exists()).toBe(false)
     const box = wrapper.get('[data-testid="sign-box"]')
@@ -119,10 +167,7 @@ describe('HT13 demo', () => {
       { sign: 'A707', label: 'A707 (J)', roles: ['fraction'], probability: 80 },
       { sign: 'AB01', label: 'AB01 (da)', roles: ['syllabogram'], probability: 15 },
     ] }]
-    const fetch = vi.fn(async (url) => (url.includes('/glyphs/characters')
-      ? { ok: true, json: async () => ({ A707: 'X' }) }
-      : response(named)))
-    await render(fetch)
+    await render({ predict: () => response(named) })
     await wrapper.get('img').trigger('load')
     const box = wrapper.get('[data-testid="sign-box"]')
     expect(box.attributes('data-role')).toBe('fraction')
@@ -131,5 +176,81 @@ describe('HT13 demo', () => {
     expect(card.text()).toContain('J')
     expect(card.get('[data-testid="sign-glyph"]').text()).toBe('X')
     expect(card.text()).toContain('AB01 (da) (15%)')
+  })
+})
+
+describe('Tablet reading', () => {
+  it('shows the transcription with numbers, fractions and breaks', async () => {
+    const fetch = await render()
+    expect(fetch).toHaveBeenCalledWith('/api/tablets/HT-13/reading')
+    expect(wrapper.get('h1').text()).toBe('HT 13')
+    expect(wrapper.text()).toContain('Haghia Triada · LM IB · HT Scribe 8')
+    const lines = wrapper.findAll('[data-testid="line"]')
+    const tokens = lines[0].findAll('span span').map((t) => t.text())
+    expect(tokens).toEqual(['re', 'za', '5', '[ ]', 'J'])
+    expect(lines[0].find('[title="J = ½"]').exists()).toBe(true)
+  })
+
+  it('explains the arithmetic check, including what the integer-only check misses', async () => {
+    await render()
+    expect(wrapper.text()).toContain('The entries add up to 131; the scribe\'s total is 130½.')
+    expect(wrapper.get('[data-testid="verdict"]').text()).toBe('Does not balance (off by −½)')
+    expect(wrapper.text()).toContain('Line 2 is broken')
+    expect(wrapper.text()).toContain('it checks whole numbers only')
+    expect(wrapper.text()).toContain('5½ (broken)')
+  })
+
+  it('shows shape matches against the transcription', async () => {
+    await render()
+    const signs = wrapper.findAll('[data-testid="fraction-sign"]')
+    expect(signs).toHaveLength(2)
+    expect(signs[0].get('img').attributes('src')).toBe('/api/tablets/HT-13/signs/9.png')
+    expect(signs[0].text()).toContain('Best match: J')
+    expect(signs[0].text()).toContain('✓ matches transcription (J)')
+    expect(signs[1].text()).toContain('✗ differs from transcription (J)')
+    expect(wrapper.text()).toContain('306 drawings')
+  })
+
+  it('explains how to enable shape matching when drawings are not downloaded', async () => {
+    await render({ fractions: { available: false, references: 0, signs: [] } })
+    expect(wrapper.text()).toContain('python -m la.cli images')
+    expect(wrapper.findAll('[data-testid="fraction-sign"]')).toHaveLength(0)
+  })
+
+  it('reports a backend that cannot read the tablet', async () => {
+    await render({ readingOk: false })
+    await wrapper.get('img').trigger('load')
+    expect(wrapper.findAll('[data-testid="sign-box"]')).toHaveLength(1)
+    expect(wrapper.get('[role="alert"]').text()).toContain('could not be loaded')
+    expect(wrapper.find('[data-testid="verdict"]').exists()).toBe(false)
+  })
+
+  it('finds a fraction sign on other tablets, ordered by its own drawing', async () => {
+    const withIds = {
+      ...fractionSigns,
+      signs: fractionSigns.signs.map((sign) => ({
+        ...sign, transcribed: { sign: 'A707', label: 'J' },
+        guesses: sign.guesses.map((guess) => ({ ...guess, sign: guess.label === 'J' ? 'A707' : `A70${guess.label}` })),
+      })),
+    }
+    const named = [{ ...predictions[0], candidates: [{ sign: 'AB77', label: 'ka' }] }]
+    const fetch = await render({ fractions: withIds, predict: () => response(named) })
+    await wrapper.get('img').trigger('load')
+    expect(wrapper.find('[data-testid="glyph-pane"]').exists()).toBe(false)
+    await wrapper.findAll('[data-testid="fraction-sign"] button')[1].trigger('click')
+    await flushPromises()
+    expect(fetch.mock.calls.map(([url]) => url)).toContain('/api/glyphs/A707/occurrences?limit=30&offset=0&ref_tablet=HT-13&ref_position=14')
+    expect(wrapper.findAll('[data-testid="glyph-tab"]').map((tab) => tab.attributes('id')))
+      .toEqual(['glyph-tab-A707', 'glyph-tab-A70D'])
+    await wrapper.get('[data-testid="sign-box"]').trigger('click')
+    await flushPromises()
+    expect(fetch.mock.calls.map(([url]) => url)).toContain('/api/glyphs/AB77/occurrences?limit=30&offset=0')
+    expect(wrapper.findAll('[data-testid="glyph-pane"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="fraction-sign"] button')[1].attributes('aria-pressed')).toBe('false')
+  })
+
+  it('offers no sign search when the signs have no IDs', async () => {
+    await render()
+    expect(wrapper.find('[data-testid="fraction-sign"] button').exists()).toBe(false)
   })
 })

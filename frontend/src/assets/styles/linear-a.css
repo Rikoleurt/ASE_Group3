@@ -3,7 +3,7 @@
    assets/fonts/OFL.txt). */
 @font-face {
   font-family: 'Noto Sans Linear A';
-  src: url('../../assets/fonts/NotoSansLinearA.woff2') format('woff2');
+  src: url('../fonts/NotoSansLinearA.woff2') format('woff2');
   font-display: swap;
   unicode-range: U+10107-10133, U+10600-1077F;
 }

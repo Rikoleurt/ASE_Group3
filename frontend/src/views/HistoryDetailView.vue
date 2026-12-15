@@ -90,9 +90,9 @@ watch(() => route.params.id, load, { immediate: true })
           <ShareAnalysis v-if="detail.image_url" :analysis-id="detail.id" :filename="detail.filename" :discussion-id="detail.discussion_id" />
           <p class="mt-6">{{ detail.result.summary }}</p>
           <dl class="mt-4 divide-y divide-ink/10">
-            <div class="flex justify-between gap-4 py-3"><dt>Transliteration</dt><dd>{{ detail.result.symbol_interpretation }}</dd></div>
-            <div class="flex justify-between gap-4 py-3"><dt>Confidence</dt><dd>{{ detail.result.confidence }}%</dd></div>
-            <div class="flex justify-between gap-4 py-3"><dt>Processing time</dt><dd>{{ detail.result.time_taken }} s</dd></div>
+            <div class="detail-row py-3"><dt>Transliteration</dt><dd>{{ detail.result.symbol_interpretation }}</dd></div>
+            <div class="detail-row py-3"><dt>Confidence</dt><dd>{{ detail.result.confidence }}%</dd></div>
+            <div class="detail-row py-3"><dt>Processing time</dt><dd>{{ detail.result.time_taken }} s</dd></div>
           </dl>
         </section>
         <section v-if="detail.result.signs.length" class="mt-6 rounded-3xl bg-card p-6">

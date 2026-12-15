@@ -26,12 +26,27 @@ test('reads a tablet, draws its signs, checks its fractions and saves it to hist
 
   await expect(page.getByRole('img', { name: 'ht13.png' })).toBeVisible()
   await expect(page.getByTestId('sign-box').first()).toBeVisible()
+  await expect(page.getByTestId('sign-box').first()).toHaveCSS('vector-effect', 'non-scaling-stroke')
   await expect(page.getByTestId('sign-box')).toHaveCount(result.signs.length)
   await expect(page.getByText(result.symbol_interpretation, { exact: true })).toBeVisible()
   await expect(page.getByTestId('formula').first()).toBeVisible()
   await expect(page.getByTestId('verdict').first()).not.toBeEmpty()
 
-  await page.getByRole('link', { name: /Saved in your history/ }).click()
+  const card = page.locator('.analysis-card')
+  const historyLink = card.getByRole('link', { name: /Saved in your history/ })
+  const cardBounds = await card.boundingBox()
+  const cardCenter = cardBounds.x + cardBounds.width / 2
+  for (const action of [
+    card.getByRole('button', { name: 'Correct the boxes' }),
+    historyLink,
+    card.getByRole('button', { name: 'Share with community' }),
+    card.getByRole('button', { name: 'Analyze another image' }),
+  ]) {
+    const bounds = await action.boundingBox()
+    expect(Math.abs(bounds.x + bounds.width / 2 - cardCenter)).toBeLessThanOrEqual(1)
+  }
+
+  await historyLink.click()
   await expect(page).toHaveURL(new RegExp(`/profile/history/${result.analysis_id}$`))
   await expect(page.getByText(result.symbol_interpretation).first()).toBeVisible()
 })

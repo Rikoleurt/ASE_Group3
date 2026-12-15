@@ -112,7 +112,7 @@ async function share() {
             class="mt-2 block w-full rounded border border-ink/30 bg-white px-3 py-2 font-normal"
           />
         </label>
-        <div class="flex gap-4">
+        <div class="share-actions flex gap-4">
           <button
             type="submit"
             :disabled="pending || !title.trim()"

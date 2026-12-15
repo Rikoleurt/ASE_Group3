@@ -32,6 +32,18 @@ async function upload(response, options = {}) {
 }
 
 describe('Analysis page', () => {
+  it('highlights the upload zone only while a file is dragged over it', async () => {
+    wrapper = mount(AnalysisView)
+    const zone = wrapper.get('.upload-zone')
+    expect(zone.classes()).not.toContain('is-dragging')
+    await zone.trigger('dragover')
+    expect(zone.classes()).toContain('is-dragging')
+    await zone.trigger('dragleave', { relatedTarget: wrapper.get('label').element })
+    expect(zone.classes()).toContain('is-dragging')
+    await zone.trigger('dragleave', { relatedTarget: null })
+    expect(zone.classes()).not.toContain('is-dragging')
+  })
+
   it('posts the upload and keeps its own result card', async () => {
     const fetch = await upload({ ok: true, json: async () => analysis })
 

@@ -6,7 +6,6 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import SignPreview from '../components/signs/SignPreview.vue'
 import { useCatalogue } from '../composables/useCatalogue'
-import '../components/analysis/linearA.css'
 
 const route = useRoute()
 const CATALOGUE = useCatalogue()
@@ -62,7 +61,7 @@ function failed(item) {
 </script>
 
 <template>
-  <main class="mx-auto max-w-6xl px-6 py-10">
+  <main class="page-layout max-w-6xl">
     <RouterLink to="/signs" class="underline">← Find a sign</RouterLink>
     <div class="mt-3 flex flex-wrap items-center gap-4">
       <SignPreview

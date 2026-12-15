@@ -11,7 +11,6 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { loadSession, sessionFetch, sessionUser } from '../../state/session'
 import SignPreview from '../signs/SignPreview.vue'
-import '../analysis/linearA.css'
 
 const props = defineProps({
   selection: { type: Object, default: null },
@@ -628,43 +627,4 @@ const when = (iso) => new Date(iso).toISOString().slice(0, 10)
   </section>
 </template>
 
-<style scoped>
-/* Compact: about 170 px shorter, so the whole pane fits beside the Benchmarks sign grid. */
-.compact {
-  padding: 0.75rem;
-}
-.compact #glyph-pane-title {
-  font-size: 1rem;
-}
-.compact :where(.mt-4) {
-  margin-top: 0.5rem;
-}
-.compact :where(.mt-3) {
-  margin-top: 0.375rem;
-}
-.compact .picked-box {
-  height: 3rem;
-  width: 3rem;
-  font-size: 2.25rem;
-}
-.compact .pane-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-.compact .pane-head .picked-row {
-  margin-top: 0;
-  padding: 0.25rem 0.5rem;
-  gap: 0.5rem;
-}
-.compact .pane-head [data-testid='glyph-selected-sign'] {
-  font-size: 1rem;
-}
-.compact .card-crop {
-  height: 4rem;
-}
-.compact .card-thumb {
-  height: 5rem;
-}
-</style>
+<style scoped src="@/assets/styles/glyphs/glyph-occurrences-pane.css"></style>

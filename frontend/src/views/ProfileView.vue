@@ -50,26 +50,24 @@ onMounted(loadProfile)
 
 <template>
   <main class="px-4 pt-10 pb-10">
-    <nav aria-label="Profile" class="mx-auto mb-8 flex max-w-4xl gap-4">
+    <nav aria-label="Profile" class="profile-nav">
       <RouterLink
         to="/profile"
-        class="relative rounded px-4 py-2 text-center hover:bg-bar focus-visible:outline-2"
         active-class="bg-bar font-bold"
         exact-active-class="bg-bar font-bold"
       >
         <span class="invisible font-bold" aria-hidden="true">Profile</span>
-        <span class="absolute inset-0 flex items-center justify-center">
+        <span class="profile-nav-label">
           Profile
         </span>
       </RouterLink>
 
       <RouterLink
         to="/profile/history"
-        class="relative rounded px-4 py-2 text-center hover:bg-bar focus-visible:outline-2"
         active-class="bg-bar font-bold"
       >
         <span class="invisible font-bold" aria-hidden="true">History</span>
-        <span class="absolute inset-0 flex items-center justify-center">
+        <span class="profile-nav-label">
           History
         </span>
       </RouterLink>
@@ -101,7 +99,7 @@ onMounted(loadProfile)
           <div
             v-for="item in user.details"
             :key="item.label"
-            class="flex justify-between gap-4 py-2"
+            class="detail-row py-2"
           >
             <dt class="text-ink/80">{{ item.label }}</dt>
             <dd class="font-medium">{{ item.value }}</dd>
@@ -111,7 +109,7 @@ onMounted(loadProfile)
         <div v-if="profile" class="mt-8 flex justify-center gap-3 sm:justify-start">
           <button
             type="button"
-            class="mx-auto cursor-pointer rounded bg-bar px-8 py-1.5 hover:brightness-75"
+            class="account-button"
             @click="logout"
           >
             Log out

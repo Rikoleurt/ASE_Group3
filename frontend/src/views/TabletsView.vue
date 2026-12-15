@@ -358,7 +358,7 @@ function compareVersions() {
 </script>
 
 <template>
-  <main class="mx-auto max-w-6xl px-6 py-10">
+  <main class="page-layout max-w-6xl">
     <h1 class="text-3xl font-bold">Tablets</h1>
     <p class="mt-1 text-ink/80">
       Every corpus tablet with the scholars' sign boxes. Compare them with the model's boxes, and

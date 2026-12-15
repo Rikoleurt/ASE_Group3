@@ -107,40 +107,4 @@ function verdictStyle(formula) {
   </section>
 </template>
 
-<style scoped>
-.verdict {
-  opacity: 0;
-  animation:
-    rise 0.45s ease-out forwards,
-    pulse 0.9s ease-in-out 2;
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes pulse {
-  50% {
-    transform: scale(1.06);
-  }
-}
-
-.still .verdict {
-  animation: none;
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .verdict {
-    animation: none;
-    opacity: 1;
-  }
-}
-</style>
+<style scoped src="@/assets/styles/analysis/fraction-check.css"></style>

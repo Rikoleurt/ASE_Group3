@@ -40,26 +40,24 @@ onMounted(load)
 
 <template>
   <main class="px-4 pt-10 pb-10">
-    <nav aria-label="Profile" class="mx-auto mb-8 flex max-w-4xl gap-4">
+    <nav aria-label="Profile" class="profile-nav">
       <RouterLink
         to="/profile"
-        class="relative rounded px-4 py-2 text-center hover:bg-bar focus-visible:outline-2"
         active-class="bg-bar font-bold"
         exact-active-class="bg-bar font-bold"
       >
         <span class="invisible font-bold" aria-hidden="true">Profile</span>
-        <span class="absolute inset-0 flex items-center justify-center">
+        <span class="profile-nav-label">
           Profile
         </span>
       </RouterLink>
 
       <RouterLink
         to="/profile/history"
-        class="relative rounded px-4 py-2 text-center hover:bg-bar focus-visible:outline-2"
         active-class="bg-bar font-bold"
       >
         <span class="invisible font-bold" aria-hidden="true">History</span>
-        <span class="absolute inset-0 flex items-center justify-center">
+        <span class="profile-nav-label">
           History
         </span>
       </RouterLink>

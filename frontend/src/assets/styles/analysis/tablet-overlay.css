@@ -1,0 +1,89 @@
+/* An inline image leaves a gap below it, which would shift the boxes. */
+.tablet-overlay > :deep(img) {
+  display: block;
+}
+
+rect {
+  vector-effect: non-scaling-stroke;
+}
+
+/* Each sign's box settles onto it in turn. (A dash-offset "drawing" effect
+   breaks with non-scaling strokes: the boxes stayed as corner fragments.) */
+.sign {
+  stroke-width: 2.5;
+  opacity: 0;
+  cursor: pointer;
+  outline: none;
+  animation: settle 0.45s ease-out forwards;
+}
+
+.sign.active {
+  stroke-width: 5;
+}
+
+/* The glyph the pane below is showing: a thick outline plus a faint fill. */
+.sign.found {
+  stroke-width: 5;
+  fill: rgba(250, 204, 21, 0.45);
+}
+
+.sign.selected {
+  stroke-width: 6;
+  fill: rgba(204, 111, 0, 0.2);
+}
+
+.sign:focus-visible {
+  stroke-width: 5;
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* The formula box fades in, dashed, after the signs. */
+.formula {
+  stroke-width: 3;
+  stroke-dasharray: 8 5;
+  opacity: 0;
+  animation: appear 0.6s ease-out forwards;
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.sign,
+.formula {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
+.still .sign,
+.still .formula {
+  animation: none;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sign,
+  .formula {
+    animation: none;
+    opacity: 1;
+  }
+}

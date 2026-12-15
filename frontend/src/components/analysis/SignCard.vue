@@ -2,7 +2,6 @@
 // What the reader made of one sign: its Linear A glyph and how it decodes.
 import { computed } from 'vue'
 import { ROLES } from './colors.js'
-import './linearA.css'
 
 const props = defineProps({
   sign: { type: Object, required: true },

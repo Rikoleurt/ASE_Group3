@@ -7,7 +7,6 @@
 import { computed } from 'vue'
 import { ROLES } from './colors.js'
 import { pretty } from './definitions.js'
-import './linearA.css'
 
 const props = defineProps({
   formula: { type: Object, required: true },
@@ -88,32 +87,4 @@ function sumOf(terms) {
   </div>
 </template>
 
-<style scoped>
-.piece {
-  opacity: 0;
-  animation: rise 0.4s ease-out forwards;
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-:global(.still) .piece {
-  animation: none;
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .piece {
-    animation: none;
-    opacity: 1;
-  }
-}
-</style>
+<style scoped src="@/assets/styles/analysis/fraction-equation.css"></style>

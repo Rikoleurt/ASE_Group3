@@ -4,7 +4,6 @@
 // and gloss beside.
 import { computed } from 'vue'
 import { ROLES, roleKey } from './colors.js'
-import './linearA.css'
 
 const props = defineProps({
   analysis: { type: Object, required: true },
