@@ -10,7 +10,8 @@ from backend.app.data_controller.community_data_controller import CommunityDataC
 from backend.app.main import app
 from backend.app.model.community import DiscussionComment
 from backend.app.model.mention import ResolvedMention
-from backend.app.notifications import NotificationDataController, copy_name, notify
+from backend.app.data_controller.notification_data_controller import NotificationDataController
+from backend.app.notifications import copy_name, notify
 from backend.app.routes.notification_routes import get_notification_data_controller
 from backend.tests.test_box_sets import login, sql_controller
 from backend.tests.test_corpus_tablets import corpus_index, fake, tracing  # noqa: F401  (fixtures)

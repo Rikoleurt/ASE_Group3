@@ -4,7 +4,8 @@ from fastapi.testclient import TestClient
 
 from backend.app.main import app
 from backend.app.routes import bookmark_routes
-from backend.app.routes.bookmark_routes import BookmarkDataController, get_bookmark_data_controller
+from backend.app.data_controller.bookmark_data_controller import BookmarkDataController
+from backend.app.routes.bookmark_routes import get_bookmark_data_controller
 from backend.tests.test_box_sets import login, sql_controller
 
 

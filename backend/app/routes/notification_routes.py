@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from backend.app.auth import AuthenticatedWrite, CurrentUser
 from backend.app.model.analysis import ApiError
-from backend.app.notifications import NotificationDataController
+from backend.app.data_controller.notification_data_controller import NotificationDataController
 
 router = APIRouter(tags=["notifications"])
 ERRORS = {code: {"model": ApiError} for code in (401, 403, 422, 503)}

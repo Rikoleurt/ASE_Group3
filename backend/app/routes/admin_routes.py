@@ -13,7 +13,7 @@ from backend.app import training_export
 from backend.app.auth import Admin, AdminWrite, reviewer_from_env
 from backend.app.data_controller.correction_data_controller import CorrectionDataController
 from backend.app.data_controller.user_data_controller import LastAdmin, UserDataController
-from backend.app.training_export import ExportDataController
+from backend.app.data_controller.export_data_controller import ExportDataController
 from backend.app.model.analysis import ApiError
 from backend.app.model.user import AdminUser, AdminUserPage, RoleUpdate
 from backend.app.routes.edition_routes import (
