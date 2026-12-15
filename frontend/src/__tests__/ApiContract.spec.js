@@ -11,7 +11,7 @@ import tabletDemoView from '../views/TabletDemoView.vue?raw'
 import shareAnalysis from '../components/ShareAnalysis.vue?raw'
 import communityView from '../views/CommunityView.vue?raw'
 import discussionView from '../views/DiscussionView.vue?raw'
-import benchmarksView from '../views/BenchmarksView.vue?raw'
+import useBenchmarkRuns from '../composables/useBenchmarkRuns.js?raw'
 import glyphPane from '../components/glyphs/GlyphOccurrencesPane.vue?raw'
 import glyphCard from '../components/glyphs/GlyphCard.vue?raw'
 import useGlyphOccurrences from '../composables/useGlyphOccurrences.js?raw'
@@ -67,8 +67,8 @@ const CALLS = [
   { method: 'post', path: '/analysis', source: analysisView, snippet: "'/api/analysis'" },
   { method: 'get', path: '/tablets/{slug}/reading', source: tabletDemoView, snippet: '/api/tablets/${slug}/reading' },
   { method: 'get', path: '/tablets/{slug}/fraction-signs', source: tabletDemoView, snippet: '/api/tablets/${slug}/fraction-signs' },
-  { method: 'get', path: '/benchmarks', source: benchmarksView, snippet: "'/api/benchmarks'" },
-  { method: 'get', path: '/benchmarks/{version}', source: benchmarksView, snippet: '/api/benchmarks/${encodeURIComponent(name)}' },
+  { method: 'get', path: '/benchmarks', source: useBenchmarkRuns, snippet: "'/api/benchmarks'" },
+  { method: 'get', path: '/benchmarks/{version}', source: useBenchmarkRuns, snippet: '/api/benchmarks/${encodeURIComponent(name)}' },
   { method: 'get', path: '/glyphs/{sign}/occurrences', source: useGlyphOccurrences, snippet: '/api/glyphs/${sign}/occurrences?${query}' },
   { method: 'post', path: '/glyphs/{sign}/occurrences/search', source: useGlyphOccurrences, snippet: '/api/glyphs/${sign}/occurrences/search' },
   { method: 'get', path: '/glyphs/characters', source: useGlyphOccurrences, snippet: '/api/glyphs/characters?signs=' },
