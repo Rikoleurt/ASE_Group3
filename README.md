@@ -64,15 +64,16 @@ Repository-relative MP4 links do not produce an inline README player. -->
 | MySQL | Stores accounts, sessions, saved analyses, community discussions and comments |
 
 The upload flow is: **image → FastAPI → detector → classifier → line/formula
-analysis → Vue result view**. The HT13 demo displays the corpus transcription from
+analysis → Vue result view**. Inside the backend, every request goes **route →
+service → data controller → MySQL**: a route reads the request and answers it, a service
+holds the rules, and only data controllers run SQL. The API's conventions (lists, paging,
+errors) are in [docs/api.md](docs/api.md). The HT13 demo displays the corpus transcription from
 lineara.eu alongside the model predictions.
 
 After analysis, users can publish their tablet and model result to **Community**.
 Discussions and images are publicly readable; commenting requires login. Images
-are retained privately on disk until shared. For existing databases, apply the
-scripts in `backend/app/database/migration-60/` before using this feature. See
-the [community setup guide](docs/community.md) for migration commands, persistent
-image storage, and API details.
+are retained privately on disk until shared. See the
+[community setup guide](docs/community.md) for persistent image storage and API details.
 
 ### Code map and checks
 
@@ -80,7 +81,16 @@ image storage, and API details.
 | --- | --- |
 | [frontend/src/views](frontend/src/views/) | Main user flows and result screens |
 | [frontend/src/components/analysis](frontend/src/components/analysis/) | Tablet overlay and fraction-check UI |
-| [backend/app/routes](backend/app/routes/) | API endpoints and request handling |
+| [frontend/src/components](frontend/src/components/) | Parts of the pages, one folder per area (`boxes`, `tablets`, `glyphs`, `benchmarks`, `versions`…) |
+| [frontend/src/composables](frontend/src/composables/) | State and requests shared by components (`useBoxSet`, `useTabletVersions`, `useBenchmarkRuns`…) |
+| [frontend/src/api.js](frontend/src/api.js) | The one place that turns a failed request into the message shown |
+| [backend/app/routes](backend/app/routes/) | API endpoints: read the request, call a service, answer |
+| [backend/app/services](backend/app/services/) | The rules (box sets, versions and merges, editions and votes, queues, analysis) and their errors |
+| [backend/app/data_controller](backend/app/data_controller/) | All SQL, one controller per concern |
+| [backend/app/model](backend/app/model/) | Request and response models; they make the API contract |
+| [backend/app/settings.py](backend/app/settings.py) | Every environment variable the backend reads, in one place |
+| [backend/app/database](backend/app/database/) | `init.sql`, the migrations and their runner (`migrate.py`) |
+| [contract/openapi.json](contract/openapi.json) | The API contract both test suites check against |
 | [backend/app/tablet_demo.py](backend/app/tablet_demo.py) | Model selection, CPU inference, and prediction serialization |
 | [backend/app/reading_pipeline](backend/app/reading_pipeline/) | Line grouping, glyphs, transliteration, and formulas |
 | [fraction-solver/la](fraction-solver/la/) | Corpus processing, sign data, and arithmetic research tools |
@@ -106,7 +116,8 @@ Run commands from the repository root unless a step says otherwise.
 
 | Requirement | Used for |
 |---|---|
-| Python 3.12+ | Backend, data preparation and training |
+| Python 3.12 | Backend: pinned in `backend/.python-version`, the version CI and the API contract use (`uv sync` picks it) |
+| Python 3.12+ | Data preparation and training |
 | Node.js `^22.18.0` or `>=24.12.0`, with npm | Frontend and application startup |
 | uv | Backend dependency management |
 | Docker with Docker Compose, or a local MySQL server | User accounts |
@@ -176,29 +187,24 @@ python -m backend.app.database.migrate apply    # run the pending ones
 
 A database created from `init.sql` records every migration as applied. One created before the
 runner existed does not record any: if its tables match `init.sql`, run
-`python -m backend.app.database.migrate baseline` once; otherwise apply the missing files below
-by hand first. A new migration goes in its own file and in `MIGRATIONS`
+`python -m backend.app.database.migrate baseline` once; otherwise run the files it is missing by
+hand first, in the order `MIGRATIONS` lists them, then `baseline`. A new migration goes in its own file and in `MIGRATIONS`
 ([migrate.py](backend/app/database/migrate.py)) and `init.sql`; a test checks the three agree.
 
 Uploads now require a logged-in account and are saved under **Profile → History**.
-For an existing database, apply
-[017_history.sql](backend/app/database/migration-17/017_history.sql), and add
-`SESSION_COOKIE_SECURE=0` to your existing `.env` for local HTTP development.
-Use `SESSION_COOKIE_SECURE=1` in production over HTTPS. See the
-[history API and setup guide](docs/history-api.md) for the migration command,
-session behavior and request specifications. Images and sign crops are not stored.
+Add `SESSION_COOKIE_SECURE=0` to your existing `.env` for local HTTP development, and use
+`SESSION_COOKIE_SECURE=1` in production over HTTPS. Sessions are described in
+[security](docs/security.md). Images and sign crops are not stored.
 
 On the Analysis page, clicking a sign's box opens a form to propose the correct
 sign or flag the reading as uncertain. Corrections are kept for review and never
-change the saved analysis or the model. For an existing database, apply
-[052_sign_correction.sql](backend/app/database/migration-52/052_sign_correction.sql)
-and add `SIGN_REVIEWERS=dev` to `.env`; reviewers decide on the **Review** page. See the
-[sign corrections guide](docs/corrections.md) for the review and export API.
+change the saved analysis or the model. Add `SIGN_REVIEWERS=dev` to `.env`; reviewers decide
+on the **Review** page. See the [sign corrections guide](docs/corrections.md) for the review
+and export API.
 
 Admins grant and remove the admin and reviewer roles on the **Admin** page; the
-seeded `dev` account is both. For an existing database, apply
-[080_user_roles.sql](backend/app/database/migration-80/080_user_roles.sql). See
-[roles](docs/roles.md) for making the first admin and the admin API.
+seeded `dev` account is both. See [roles](docs/roles.md) for making the first admin and the
+admin API.
 
 The **Tablets** page and the glyph pane read the Linear A corpus (transcriptions, the scholars'
 sign boxes and the tablet drawings), which is not in git. Download it once from the
