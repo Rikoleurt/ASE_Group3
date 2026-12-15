@@ -3,14 +3,14 @@
 import pytest
 
 from backend.app import mentions
-from backend.app.data_controller import correction_data_controller
+from backend.app.reading_pipeline import catalogue as sign_catalogue
 from backend.app.model.correction import CatalogueSign
 
 
 @pytest.fixture(autouse=True)
 def catalogue(monkeypatch):
     monkeypatch.setattr(
-        correction_data_controller,
+        sign_catalogue,
         "catalogue",
         lambda: [
             CatalogueSign(

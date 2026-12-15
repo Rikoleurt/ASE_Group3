@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
 from backend.app import sketch_search
-from backend.app.data_controller import correction_data_controller
+from backend.app.reading_pipeline import catalogue as sign_catalogue
 from backend.app.main import app
 from backend.app.routes import glyph_routes
 from backend.app.model.correction import CatalogueSign
@@ -70,7 +70,7 @@ def client(monkeypatch):
     ]
     # The route imported catalogue by name, so patch its copy too (CI has no trained reader, so
     # no catalogue file: without this the names come back unread).
-    monkeypatch.setattr(correction_data_controller, "catalogue", lambda: known)
+    monkeypatch.setattr(sign_catalogue, "catalogue", lambda: known)
     monkeypatch.setattr(glyph_routes, "catalogue", lambda: known)
     with TestClient(app) as client:
         yield client

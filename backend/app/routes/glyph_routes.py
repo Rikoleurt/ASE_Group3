@@ -23,11 +23,7 @@ from PIL import Image, ImageDraw
 from backend.app import glyph_index, reading, sketch_search
 from backend.app.rate_limit import SKETCHES
 from backend.app.auth import AuthenticatedWrite
-from backend.app.data_controller.correction_data_controller import (
-    catalogue,
-    catalogue_spelling,
-    sign_key,
-)
+from backend.app.reading_pipeline.catalogue import catalogue, catalogue_spelling, sign_key
 from backend.app.data_controller.glyph_data_controller import GlyphDataController
 from backend.app.model.analysis import ApiError
 from backend.app.model.glyph import (

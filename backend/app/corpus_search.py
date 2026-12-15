@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from threading import Lock
 
 from backend.app import glyph_index
-from backend.app.data_controller.correction_data_controller import catalogue_spelling
+from backend.app.reading_pipeline.catalogue import catalogue_spelling
 
 MAX_SIGNS = 12
 TOKEN = re.compile(r"^(\*|[A-Za-z0-9*]{1,12}(\|[A-Za-z0-9*]{1,12}){0,5})$")

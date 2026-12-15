@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from ultralytics.engine.results import Results
 
-from backend.app.data_controller.analysis_data_controller import role_of
+from backend.app.reading_pipeline.signs import role_of
 from backend.app.main import app
 from backend.app.routes.analysis_routes import MAX_FILESIZE
 from backend.app.tablet_demo import HT13_IMAGE

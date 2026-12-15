@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from backend.app import glyph_index, reading
-from backend.app.data_controller import correction_data_controller
-from backend.app.data_controller.correction_data_controller import catalogue_spelling
+from backend.app.reading_pipeline import catalogue as sign_catalogue
+from backend.app.reading_pipeline.catalogue import catalogue_spelling
 from backend.app.main import app
 from backend.app.routes import glyph_routes
 from backend.tests.glyph_fixtures import index as fixture_index
@@ -107,18 +107,16 @@ def test_catalogue_spelling():
 
 
 def test_catalogue_signs_carry_their_reading_and_preview(monkeypatch):
+    monkeypatch.setattr(sign_catalogue.tablet_demo, "active_classifier", lambda: "weights")
     monkeypatch.setattr(
-        correction_data_controller.tablet_demo, "active_classifier", lambda: "weights"
-    )
-    monkeypatch.setattr(
-        correction_data_controller.tablet_demo,
+        sign_catalogue.tablet_demo,
         "sign_catalogue",
         lambda classifier: {
             "AB81": {"name": "AB81 (ku)", "reading": "ku"},
             "unidentified": {"name": "?"},
         },
     )
-    signs = {sign.sign: sign for sign in correction_data_controller.catalogue()}
+    signs = {sign.sign: sign for sign in sign_catalogue.catalogue()}
     assert signs["AB81"].reading == "ku" and signs["AB81"].preview_url == "/glyphs/AB81/preview.png"
     assert "unidentified" not in signs
     assert all(sign.preview_url == f"/glyphs/{sign.sign}/preview.png" for sign in signs.values())

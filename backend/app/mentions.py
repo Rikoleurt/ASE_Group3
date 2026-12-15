@@ -165,7 +165,7 @@ def catalogue_signs(wanted: dict[str, str]) -> dict[str, MentionTarget]:
     sign's preview picture. A sign not in the catalogue is left out (shown as unavailable)."""
     if not wanted:
         return {}
-    from backend.app.data_controller.correction_data_controller import catalogue, sign_key
+    from backend.app.reading_pipeline.catalogue import catalogue, sign_key
 
     signs = {sign_key(sign.sign): sign for sign in catalogue()}
     found = {}

@@ -9,7 +9,7 @@ import json
 
 from backend.app import tablet_demo
 from backend.app.box_edits import GEOMETRY, marks_of, same, state
-from backend.app.data_controller.analysis_data_controller import describe_sign, read_signs
+from backend.app.reading_pipeline.signs import describe_sign, read_signs
 from backend.app.data_controller.box_set_data_controller import BoxSetDataController
 from backend.app.model.analysis import DetectedSign
 from backend.app.model.box_set import (

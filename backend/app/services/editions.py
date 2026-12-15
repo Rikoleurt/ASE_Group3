@@ -12,7 +12,7 @@
 from collections.abc import Callable
 
 from backend.app import edition_export
-from backend.app.data_controller.analysis_data_controller import describe_sign, read_signs
+from backend.app.reading_pipeline.signs import describe_sign, read_signs
 from backend.app.data_controller.box_set_data_controller import BoxSetDataController
 from backend.app.data_controller.edition_data_controller import EditionDataController
 from backend.app.model.analysis import DetectedSign
