@@ -23,14 +23,17 @@ import WelcomeTour from '../components/WelcomeTour.vue'
     <section class="flex flex-col items-center gap-3">
       <h2 class="text-xl font-bold">Information</h2>
       <p class="max-w-2xl leading-relaxed">
-        The tutorial is out now! Check it out <RouterLink to="/tutorials">here</RouterLink>.
+        The tutorial is out now! Check it out
+        <u>
+        <RouterLink to="/tutorials">here</RouterLink>.
+        </u>
       </p>
     </section>
 
     <section class="flex flex-col items-center gap-3">
       <h2 class="text-xl font-bold">About the project</h2>
       <p class="max-w-2xl leading-relaxed">
-        The project is based on the Linear A language (see <a>https://lineara.eu/</a>), a language from the island of Crete that hasn't been deciphered yet.
+        The project is based on the Linear A language (see <a>lineara.eu</a>), a language from the island of Crete that hasn't been deciphered yet.
         We trained a pattern recognition model that can recognize Linear A tablets and characters. The model generates bounding boxes around the characters of a tablet.
         It gives a confidence score and a possible pronunciation. Our project includes multiple features such as tablet analysis, community forum or tablet edition.
       </p>
