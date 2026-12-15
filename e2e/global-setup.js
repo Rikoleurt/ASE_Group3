@@ -1,5 +1,5 @@
 // Runs once before the tests: the journeys need the database, the trained sign
-// reader and the tablet fixture. A missing piece fails the run with a reason,
+// reader, the corpus and the tablet fixture. A missing piece fails the run with a reason,
 // instead of letting the tablet journey pass on the generic fallback model.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -9,12 +9,20 @@ import { FIXTURE, FIXTURE_DIR, SECRETS, SOURCE } from './helpers/fixture.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const MODELS = ['models/linear_a_signs.pt', 'models/linear_a_classifier.pt', 'models/linear_a_classifier.json']
+// The Tablets, copy editor and glyph journeys open HT 13 from the corpus.
+const CORPUS = ['fraction-solver/data/images/HT-13', 'fraction-solver/out/yolo_signs/annotations.json']
 
 export default async function globalSetup() {
   const missing = MODELS.filter((path) => !existsSync(new URL(`../${path}`, import.meta.url)))
   if (missing.length) {
     throw new Error(`The trained sign reader is missing (${missing.join(', ')}). `
       + 'Run `uv run --project backend python scripts/fetch_models.py --tag signs-v1` first.')
+  }
+
+  const absent = CORPUS.filter((path) => !existsSync(new URL(`../${path}`, import.meta.url)))
+  if (absent.length) {
+    throw new Error(`The corpus is missing (${absent.join(', ')}). `
+      + 'Run `uv run --project backend python scripts/fetch_corpus.py` first.')
   }
 
   try {
