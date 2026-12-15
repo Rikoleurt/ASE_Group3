@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import SignPreview from '../components/signs/SignPreview.vue'
 import { useCatalogue } from '../composables/useCatalogue'
+import { detailOr, failureMessage } from '../api'
 
 const route = useRoute()
 const CATALOGUE = useCatalogue()
@@ -33,17 +34,10 @@ async function load() {
     if (mine !== request) return
     const body = await response.json().catch(() => null)
     if (response.status === 404) PAGE.value = { total: 0, items: [] }
-    else if (!response.ok)
-      throw new Error(
-        typeof body?.detail === 'string' ? body.detail : 'The occurrences could not be loaded.',
-      )
+    else if (!response.ok) throw new Error(detailOr(body, 'The occurrences could not be loaded.'))
     else PAGE.value = body
   } catch (failure) {
-    if (mine === request)
-      ERROR.value =
-        failure instanceof TypeError
-          ? "Couldn't reach the server. Check your connection and try again."
-          : failure.message
+    if (mine === request) ERROR.value = failureMessage(failure)
   } finally {
     if (mine === request) LOADING.value = false
   }

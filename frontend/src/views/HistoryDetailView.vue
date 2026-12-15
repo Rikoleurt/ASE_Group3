@@ -8,6 +8,7 @@ import { sessionFetch, sessionUser } from '../state/session'
 import AnalysisComment from "@/components/AnalysisComment.vue";
 import ShareAnalysis from '../components/ShareAnalysis.vue'
 import SymbolDiscussionDialog from '../components/SymbolDiscussionDialog.vue'
+import { failureMessage } from '../api'
 
 const route = useRoute()
 const router = useRouter()
@@ -30,7 +31,7 @@ async function correct() {
   try {
     await router.push(`/box-sets/${await openCopy(detail.value.id)}`)
   } catch (failure) {
-    openError.value = failure instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : failure.message
+    openError.value = failureMessage(failure)
   } finally {
     opening.value = false
   }

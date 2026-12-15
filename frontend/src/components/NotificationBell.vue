@@ -4,6 +4,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { sessionFetch } from '../state/session'
+import { failureMessage } from '../api'
 
 const POLL_MS = 60_000
 const router = useRouter()
@@ -36,7 +37,7 @@ async function load(more = false) {
     NEXT.value = page.next_before
     UNREAD.value = page.unread
   } catch (failure) {
-    ERROR.value = failure instanceof TypeError ? "Couldn't reach the server." : failure.message
+    ERROR.value = failureMessage(failure, "Couldn't reach the server.")
   } finally {
     LOADING.value = false
   }

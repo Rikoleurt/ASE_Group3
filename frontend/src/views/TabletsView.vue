@@ -11,6 +11,7 @@ import { useRoute, useRouter } from 'vue-router'
 import FractionCheck from '../components/analysis/FractionCheck.vue'
 import TabletOverlay from '../components/analysis/TabletOverlay.vue'
 import { loadSession, sessionAdmin, sessionFetch, sessionUser } from '../state/session'
+import { detailOr, failureMessage } from '../api'
 
 const PAGE = 50
 const SOURCES = [
@@ -80,15 +81,11 @@ async function searchSequence() {
     })
     const response = await fetch(`/api/corpus/search?${query}`)
     const body = await response.json().catch(() => null)
-    if (!response.ok)
-      throw new Error(typeof body?.detail === 'string' ? body.detail : 'The search failed.')
+    if (!response.ok) throw new Error(detailOr(body, 'The search failed.'))
     SEQUENCE.value = body
   } catch (failure) {
     SEQUENCE.value = null
-    SEQUENCE_ERROR.value =
-      failure instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : failure.message
+    SEQUENCE_ERROR.value = failureMessage(failure)
   } finally {
     SEARCHING.value = false
   }
@@ -176,11 +173,7 @@ async function list(more = false) {
     WITHOUT_DRAWING.value = page.without_drawing ?? 0
     HINT.value = page.hint ?? ''
   } catch (failure) {
-    if (mine === listId)
-      LIST_ERROR.value =
-        failure instanceof TypeError
-          ? "Couldn't reach the server. Check your connection and try again."
-          : failure.message
+    if (mine === listId) LIST_ERROR.value = failureMessage(failure)
   } finally {
     if (mine === listId) LISTING.value = false
   }
@@ -205,20 +198,15 @@ async function show() {
     if (!response.ok) {
       const body = await response.json().catch(() => null)
       throw new Error(
-        typeof body?.detail === 'string'
-          ? body.detail
-          : response.status === 404
-            ? 'Tablet not found.'
-            : 'The boxes could not be loaded.',
+        detailOr(
+          body,
+          response.status === 404 ? 'Tablet not found.' : 'The boxes could not be loaded.',
+        ),
       )
     }
     BOXES.value = await response.json()
   } catch (failure) {
-    if (mine === request)
-      ERROR.value =
-        failure instanceof TypeError
-          ? "Couldn't reach the server. Check your connection and try again."
-          : failure.message
+    if (mine === request) ERROR.value = failureMessage(failure)
   } finally {
     if (mine === request) LOADING.value = false
   }
@@ -269,18 +257,10 @@ async function correct(another = false) {
       return
     }
     const body = await response.json().catch(() => null)
-    if (!response.ok)
-      throw new Error(
-        typeof body?.detail === 'string'
-          ? body.detail
-          : 'The boxes could not be opened for editing.',
-      )
+    if (!response.ok) throw new Error(detailOr(body, 'The boxes could not be opened for editing.'))
     await router.push(`/box-sets/${body.id}`)
   } catch (failure) {
-    OPEN_ERROR.value =
-      failure instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : failure.message
+    OPEN_ERROR.value = failureMessage(failure)
   } finally {
     OPENING.value = false
   }
@@ -305,16 +285,10 @@ async function download() {
     const response = await sessionFetch('/api/tablets/download', { method: 'POST' })
     const body = await response.json().catch(() => null)
     if (response.status === 409) return checkDownload() // already running (another admin, or another tab)
-    if (!response.ok)
-      throw new Error(
-        typeof body?.detail === 'string' ? body.detail : 'The download could not be started.',
-      )
+    if (!response.ok) throw new Error(detailOr(body, 'The download could not be started.'))
     track(body)
   } catch (failure) {
-    DOWNLOAD_ERROR.value =
-      failure instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : failure.message
+    DOWNLOAD_ERROR.value = failureMessage(failure)
   }
 }
 

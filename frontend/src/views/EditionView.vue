@@ -7,6 +7,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import FractionCheck from '../components/analysis/FractionCheck.vue'
 import TabletOverlay from '../components/analysis/TabletOverlay.vue'
+import { detailOr, failureMessage } from '../api'
 
 const route = useRoute()
 const RELEASE = ref(null)
@@ -23,17 +24,10 @@ async function load() {
     const response = await fetch(`/api/editions/${encodeURIComponent(route.params.id)}`)
     if (mine !== request) return
     const body = await response.json().catch(() => null)
-    if (!response.ok)
-      throw new Error(
-        typeof body?.detail === 'string' ? body.detail : 'The edition could not be loaded.',
-      )
+    if (!response.ok) throw new Error(detailOr(body, 'The edition could not be loaded.'))
     RELEASE.value = body
   } catch (failure) {
-    if (mine === request)
-      ERROR.value =
-        failure instanceof TypeError
-          ? "Couldn't reach the server. Check your connection and try again."
-          : failure.message
+    if (mine === request) ERROR.value = failureMessage(failure)
   } finally {
     if (mine === request) LOADING.value = false
   }

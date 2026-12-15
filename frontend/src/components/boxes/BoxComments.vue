@@ -4,6 +4,7 @@
 // own, and the owner and managers can delete any.
 import { computed, ref, watch } from 'vue'
 import { sessionFetch } from '../../state/session'
+import { failureMessage, UNREACHABLE } from '../../api'
 
 const props = defineProps({
   setId: { type: Number, required: true },
@@ -58,10 +59,7 @@ async function load() {
     if (!response.ok) throw new Error('The comments could not be loaded.')
     COMMENTS.value = await response.json()
   } catch (error) {
-    ERROR.value =
-      error instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : error.message
+    ERROR.value = failureMessage(error)
   } finally {
     LOADING.value = false
   }
@@ -83,10 +81,7 @@ async function post() {
     COMMENTS.value = [...COMMENTS.value, await response.json()]
     DRAFTS.value = { ...DRAFTS.value, [thread]: '' } // the thread it was posted to, even if you moved on
   } catch (error) {
-    ERROR.value =
-      error instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : error.message
+    ERROR.value = failureMessage(error)
   } finally {
     POSTING.value = false
   }
@@ -102,7 +97,7 @@ async function remove(comment) {
   else
     ERROR.value = response
       ? await failure(response, 'The comment could not be deleted.')
-      : "Couldn't reach the server. Check your connection and try again."
+      : UNREACHABLE
 }
 
 watch(() => props.setId, load, { immediate: true })

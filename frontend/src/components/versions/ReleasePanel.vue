@@ -4,6 +4,7 @@
 // are not part of a release, so save them first.
 import { onMounted, ref } from 'vue'
 import { sessionFetch } from '../../state/session'
+import { detailOr, failureMessage } from '../../api'
 
 const props = defineProps({
   setId: { type: Number, required: true },
@@ -34,19 +35,13 @@ async function release() {
       body: JSON.stringify({ notes: NOTES.value.trim() || null }),
     })
     const body = await response.json().catch(() => null)
-    if (!response.ok)
-      throw new Error(
-        typeof body?.detail === 'string' ? body.detail : 'The edition could not be released.',
-      )
+    if (!response.ok) throw new Error(detailOr(body, 'The edition could not be released.'))
     NOTES.value = ''
     OPEN.value = false
     emit('released', body)
     await load()
   } catch (failure) {
-    ERROR.value =
-      failure instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : failure.message
+    ERROR.value = failureMessage(failure)
   } finally {
     BUSY.value = false
   }

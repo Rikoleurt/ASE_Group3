@@ -2,6 +2,7 @@
 // now, an undo stack, and saving the difference as one batch (#83's PATCH).
 import { computed, ref } from 'vue'
 import { sessionFetch } from '../state/session'
+import { detailOr, failureMessage } from '../api'
 
 const GEOMETRY = ['x', 'y', 'w', 'h']
 const TOLERANCE = 1e-9
@@ -89,14 +90,9 @@ export async function openCopy(analysisId) {
   })
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    throw Object.assign(
-      new Error(
-        typeof body?.detail === 'string'
-          ? body.detail
-          : 'The boxes could not be opened for editing.',
-      ),
-      { status: response.status },
-    )
+    throw Object.assign(new Error(detailOr(body, 'The boxes could not be opened for editing.')), {
+      status: response.status,
+    })
   }
   return (await response.json()).id
 }
@@ -123,7 +119,7 @@ export function useBoxSet() {
 
   async function failure(response, fallback) {
     const body = await response.json().catch(() => null)
-    return typeof body?.detail === 'string' ? body.detail : fallback
+    return detailOr(body, fallback)
   }
 
   async function load(id) {
@@ -140,10 +136,7 @@ export function useBoxSet() {
       }
       accept(await response.json())
     } catch (failed) {
-      error.value =
-        failed instanceof TypeError
-          ? "Couldn't reach the server. Check your connection and try again."
-          : failed.message
+      error.value = failureMessage(failed)
       if (failed.status === 401) throw failed
     } finally {
       loading.value = false
@@ -262,10 +255,7 @@ export function useBoxSet() {
       accept(await response.json())
       return true
     } catch (failed) {
-      error.value =
-        failed instanceof TypeError
-          ? "Couldn't reach the server. Check your connection and try again."
-          : failed.message
+      error.value = failureMessage(failed)
       return false
     } finally {
       saving.value = false

@@ -11,6 +11,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { loadSession, sessionFetch, sessionUser } from '../../state/session'
 import SignPreview from '../signs/SignPreview.vue'
+import { detailOr, failureMessage } from '../../api'
 
 const props = defineProps({
   selection: { type: Object, default: null },
@@ -128,7 +129,7 @@ function dataUrlToBlob(url) {
 
 async function readError(response) {
   const data = await response.json().catch(() => null)
-  return typeof data?.detail === 'string' ? data.detail : `Request failed (${response.status}).`
+  return detailOr(data, `Request failed (${response.status}).`)
 }
 
 async function loadOccurrences(offset = 0) {
@@ -188,10 +189,10 @@ async function loadOccurrences(offset = 0) {
     ticked.value = next
   } catch (failure) {
     if (mine !== generation) return
-    loadError.value =
-      failure instanceof TypeError
-        ? 'Unable to reach the server. Check your connection and try again.'
-        : failure.message
+    loadError.value = failureMessage(
+      failure,
+      'Unable to reach the server. Check your connection and try again.',
+    )
   } finally {
     if (mine === generation) loading.value = false
   }
@@ -214,8 +215,7 @@ async function loadComments(before = null) {
     commentsMore.value = page.next_before
   } catch (failure) {
     if (mine !== commentsGeneration) return
-    commentsError.value =
-      failure instanceof TypeError ? 'Comments could not be loaded.' : failure.message
+    commentsError.value = failureMessage(failure, 'Comments could not be loaded.')
   }
 }
 
@@ -304,9 +304,7 @@ async function submit() {
     postError.value =
       failure.status === 401
         ? 'Please log in to comment.'
-        : failure instanceof TypeError
-          ? 'Unable to reach the server. Your comment was not saved.'
-          : failure.message
+        : failureMessage(failure, 'Unable to reach the server. Your comment was not saved.')
   } finally {
     posting.value = false
   }
@@ -321,10 +319,10 @@ async function remove(comment) {
     if (!response.ok && response.status !== 404) throw new Error(await readError(response))
     comments.value = comments.value.filter((other) => other.id !== comment.id)
   } catch (failure) {
-    postError.value =
-      failure instanceof TypeError
-        ? 'Unable to reach the server. The comment was not deleted.'
-        : failure.message
+    postError.value = failureMessage(
+      failure,
+      'Unable to reach the server. The comment was not deleted.',
+    )
   }
 }
 

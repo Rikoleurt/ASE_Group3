@@ -14,6 +14,7 @@ import { majorityPicks, takeAllFrom } from '../components/versions/mergeDefaults
 import { STATUS_LABELS, VERSION_COLOURS, versionName } from '../components/versions/versions'
 import { useCatalogue } from '../composables/useCatalogue'
 import { sessionFetch } from '../state/session'
+import { detailOr, failureMessage } from '../api'
 
 const route = useRoute()
 const router = useRouter()
@@ -78,10 +79,7 @@ async function load() {
       return
     }
     const body = await response.json().catch(() => null)
-    if (!response.ok)
-      throw new Error(
-        typeof body?.detail === 'string' ? body.detail : 'The versions could not be loaded.',
-      )
+    if (!response.ok) throw new Error(detailOr(body, 'The versions could not be loaded.'))
     RESULT.value = body
     PICKS.value = majorityPicks(
       body.clusters,
@@ -89,11 +87,7 @@ async function load() {
     )
     if (!TITLE.value) TITLE.value = `Edition of ${body.tablet}`
   } catch (failure) {
-    if (mine === request)
-      ERROR.value =
-        failure instanceof TypeError
-          ? "Couldn't reach the server. Check your connection and try again."
-          : failure.message
+    if (mine === request) ERROR.value = failureMessage(failure)
   } finally {
     if (mine === request) LOADING.value = false
   }
@@ -137,16 +131,10 @@ async function create() {
       return
     }
     const body = await response.json().catch(() => null)
-    if (!response.ok)
-      throw new Error(
-        typeof body?.detail === 'string' ? body.detail : 'The edition could not be created.',
-      )
+    if (!response.ok) throw new Error(detailOr(body, 'The edition could not be created.'))
     await router.push(`/box-sets/${body.id}`)
   } catch (failure) {
-    SAVE_ERROR.value =
-      failure instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : failure.message
+    SAVE_ERROR.value = failureMessage(failure)
   } finally {
     SAVING.value = false
   }

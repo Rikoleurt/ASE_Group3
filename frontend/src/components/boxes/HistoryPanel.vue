@@ -4,6 +4,7 @@
 // was before, as a ghost); people who can edit can undo it.
 import { computed, ref, watch } from 'vue'
 import { sessionFetch } from '../../state/session'
+import { detailOr, failureMessage } from '../../api'
 
 const props = defineProps({
   setId: { type: Number, required: true },
@@ -142,11 +143,7 @@ async function load(more = false) {
     CHANGES.value = more ? [...CHANGES.value, ...page.items] : page.items
     NEXT.value = page.next_before
   } catch (failure) {
-    if (mine === requestId)
-      ERROR.value =
-        failure instanceof TypeError
-          ? "Couldn't reach the server. Check your connection and try again."
-          : failure.message
+    if (mine === requestId) ERROR.value = failureMessage(failure)
   } finally {
     if (mine === requestId) LOADING.value = false
   }
@@ -176,18 +173,12 @@ async function revert(change) {
       emit('conflict', body)
       return
     }
-    if (!response.ok)
-      throw new Error(
-        typeof body?.detail === 'string' ? body.detail : 'The change could not be reverted.',
-      )
+    if (!response.ok) throw new Error(detailOr(body, 'The change could not be reverted.'))
     ACTIVE.value = null
     emit('select', null)
     emit('reverted', body)
   } catch (failure) {
-    ERROR.value =
-      failure instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : failure.message
+    ERROR.value = failureMessage(failure)
   } finally {
     BUSY.value = false
     emit('busy', false)

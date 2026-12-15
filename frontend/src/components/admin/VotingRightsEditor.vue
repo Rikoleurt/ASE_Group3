@@ -4,6 +4,7 @@
 // the account is shown. Its votes are kept but not counted while they are removed.
 import { computed, onMounted, ref } from 'vue'
 import { sessionFetch } from '../../state/session'
+import { failureMessage, responseDetail } from '../../api'
 
 const props = defineProps({ user: { type: Object, required: true } })
 const emit = defineEmits(['close'])
@@ -15,21 +16,14 @@ const ERROR = ref('')
 const SAVING = ref(false)
 const REASON_OK = computed(() => REASON.value.trim().split(/\s+/).join(' ').length >= MIN_REASON)
 
-async function detail(response, fallback) {
-  const body = await response.json().catch(() => null)
-  if (typeof body?.detail === 'string') return body.detail
-  if (Array.isArray(body?.detail))
-    return body.detail.map((item) => item.msg?.replace(/^Value error, /, '')).join(' ')
-  return fallback
-}
-
 onMounted(async () => {
   try {
     const response = await sessionFetch(`/api/admin/users/${props.user.id}/voting`)
-    if (!response.ok) throw new Error(await detail(response, 'Voting rights could not be loaded.'))
+    if (!response.ok)
+      throw new Error(await responseDetail(response, 'Voting rights could not be loaded.'))
     RIGHTS.value = await response.json()
   } catch (failure) {
-    ERROR.value = failure instanceof TypeError ? "Couldn't reach the server." : failure.message
+    ERROR.value = failureMessage(failure, "Couldn't reach the server.")
   }
 })
 
@@ -42,11 +36,12 @@ async function change() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ can_vote: !RIGHTS.value.can_vote, reason: REASON.value }),
     })
-    if (!response.ok) throw new Error(await detail(response, 'The change could not be saved.'))
+    if (!response.ok)
+      throw new Error(await responseDetail(response, 'The change could not be saved.'))
     RIGHTS.value = await response.json()
     REASON.value = ''
   } catch (failure) {
-    ERROR.value = failure instanceof TypeError ? "Couldn't reach the server." : failure.message
+    ERROR.value = failureMessage(failure, "Couldn't reach the server.")
   } finally {
     SAVING.value = false
   }

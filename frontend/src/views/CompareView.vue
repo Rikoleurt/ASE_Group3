@@ -10,6 +10,7 @@ import SignPreview from '../components/signs/SignPreview.vue'
 import VersionOverlay from '../components/versions/VersionOverlay.vue'
 import { STATUS_LABELS, VERSION_COLOURS, versionName } from '../components/versions/versions'
 import { useCatalogue } from '../composables/useCatalogue'
+import { detailOr, failureMessage } from '../api'
 
 const route = useRoute()
 const router = useRouter()
@@ -74,17 +75,10 @@ async function load() {
       return
     }
     const body = await response.json().catch(() => null)
-    if (!response.ok)
-      throw new Error(
-        typeof body?.detail === 'string' ? body.detail : 'The versions could not be compared.',
-      )
+    if (!response.ok) throw new Error(detailOr(body, 'The versions could not be compared.'))
     RESULT.value = body
   } catch (failure) {
-    if (mine === request)
-      ERROR.value =
-        failure instanceof TypeError
-          ? "Couldn't reach the server. Check your connection and try again."
-          : failure.message
+    if (mine === request) ERROR.value = failureMessage(failure)
   } finally {
     if (mine === request) LOADING.value = false
   }

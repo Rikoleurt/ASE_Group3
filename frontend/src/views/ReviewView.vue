@@ -5,6 +5,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { sessionFetch } from '../state/session'
 import { catalogueReady } from '../composables/useCatalogue'
+import { detailOr, failureMessage } from '../api'
 
 const STATUSES = [
   { value: 'pending', label: 'To review' },
@@ -64,10 +65,7 @@ async function load() {
     if (!response.ok) throw new Error('The corrections could not be loaded. Please try again.')
     ITEMS.value = await response.json()
   } catch (failure) {
-    ERROR.value =
-      failure instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : failure.message
+    ERROR.value = failureMessage(failure)
   } finally {
     LOADING.value = false
   }
@@ -94,19 +92,14 @@ async function decide(item, decision) {
     })
     const body = await response.json().catch(() => null)
     if (!response.ok) {
-      throw new Error(
-        typeof body?.detail === 'string' ? body.detail : `Request failed (${response.status}).`,
-      )
+      throw new Error(detailOr(body, `Request failed (${response.status}).`))
     }
     ITEMS.value = ITEMS.value.filter((other) => other.id !== item.id)
     NOTICE.value = `${decision === 'approved' ? 'Approved' : 'Rejected'}: ${proposal(item)} for sign ${item.sign_id} of analysis ${item.analysis_id}.`
   } catch (failure) {
     ITEM_ERRORS.value = {
       ...ITEM_ERRORS.value,
-      [item.id]:
-        failure instanceof TypeError
-          ? "Couldn't reach the server. Check your connection and try again."
-          : failure.message,
+      [item.id]: failureMessage(failure),
     }
   } finally {
     DECIDING.value = null
@@ -129,10 +122,7 @@ async function exportApproved() {
     link.click()
     URL.revokeObjectURL(url)
   } catch (failure) {
-    ERROR.value =
-      failure instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : failure.message
+    ERROR.value = failureMessage(failure)
   } finally {
     EXPORTING.value = false
   }
