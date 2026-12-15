@@ -167,6 +167,19 @@ Restarting Docker or rerunning `init.sql` does not update an existing table;
 the migration is required for registration to reject an already used username
 with HTTP 409.
 
+To bring an existing database up to date, run the migrations it has not had yet, in order:
+
+```bash
+python -m backend.app.database.migrate status   # applied and pending migrations
+python -m backend.app.database.migrate apply    # run the pending ones
+```
+
+A database created from `init.sql` records every migration as applied. One created before the
+runner existed does not record any: if its tables match `init.sql`, run
+`python -m backend.app.database.migrate baseline` once; otherwise apply the missing files below
+by hand first. A new migration goes in its own file and in `MIGRATIONS`
+([migrate.py](backend/app/database/migrate.py)) and `init.sql`; a test checks the three agree.
+
 Uploads now require a logged-in account and are saved under **Profile → History**.
 For an existing database, apply
 [017_history.sql](backend/app/database/migration-17/017_history.sql), and add

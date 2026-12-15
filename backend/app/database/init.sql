@@ -382,3 +382,32 @@ CREATE TABLE IF NOT EXISTS notification (
     FOREIGN KEY (user_id) REFERENCES `user`(id) ON DELETE CASCADE,
     FOREIGN KEY (actor_id) REFERENCES `user`(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Which migrations this database has had (python -m backend.app.database.migrate). A database
+-- made from this file has the whole schema, so every migration is recorded as applied. Add a new
+-- migration's file name here and in MIGRATIONS (backend/app/database/migrate.py).
+CREATE TABLE IF NOT EXISTS schema_migration (
+    name VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+    applied_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO schema_migration (name) VALUES
+    ('migration-17/017_history.sql'),
+    ('migration-52/052_sign_correction.sql'),
+    ('migration-53/053_glyph_annotations.sql'),
+    ('migration-60/060-migration.sql'),
+    ('migration-60/061-community.sql'),
+    ('migration-60/074-symbol-discussions.sql'),
+    ('migration-60/075-community-pagination.sql'),
+    ('migration-60/076-community-votes.sql'),
+    ('migration-80/080_user_roles.sql'),
+    ('migration-83/083_box_sets.sql'),
+    ('migration-84/084_box_set_sharing.sql'),
+    ('migration-86/086_box_comments.sql'),
+    ('migration-workbench/201_box_set_versions.sql'),
+    ('migration-workbench/202_box_set_editions.sql'),
+    ('migration-workbench/203_edition_releases_votes.sql'),
+    ('migration-workbench/204_glyph_seen.sql'),
+    ('migration-workbench/205_box_marks.sql'),
+    ('migration-workbench/206_tablet_bookmarks.sql'),
+    ('migration-workbench/207_notifications.sql');
