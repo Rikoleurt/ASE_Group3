@@ -274,12 +274,12 @@ def test_models_are_warmed_at_startup_unless_turned_off(monkeypatch, setting, wa
     assert warm_up.called is warmed
 
 
-def test_a_failed_warm_up_does_not_stop_the_app(capsys):
+def test_a_failed_warm_up_does_not_stop_the_app(caplog):
     from backend.app import tablet_demo
 
     with patch.object(tablet_demo, "ht13_predictions", side_effect=FileNotFoundError("weights")):
         tablet_demo.warm_up()
-    assert "warm-up skipped" in capsys.readouterr().err
+    assert "warm-up skipped" in caplog.text
 
 
 def test_the_installed_reader_refinements_are_passed_to_the_classifier(two_stage, tmp_path):
