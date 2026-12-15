@@ -11,6 +11,7 @@ from backend.app.auth import CurrentUser
 from backend.app.model.analysis import ApiError
 from backend.app.routes.edition_routes import Editions
 from backend.app.services.editions import tablet_editions
+from backend.app.services.queues import edition_disagreements
 
 router = APIRouter(tags=["work queues"])
 ERRORS = {code: {"model": ApiError} for code in (401, 422, 503)}
@@ -135,28 +136,7 @@ def disagreement(
         meta = {"built_at": data.get("built_at"), "model_version": data.get("model_version")}
     else:
         meta = {}
-        tablets = _accepted(editions, editions.released_tablets())
-        rows = []
-        for slug, found in tablets.items():
-            row = editions.release(found.accepted_release_id) if found.accepted_release_id else None
-            if row is None or slug not in index.slugs:
-                continue
-            scholars = [
-                {"id": sign.id, "box": sign.box.model_dump(), "sign": sign.sign}
-                for sign in corpus.scholar_signs(index, slug)
-            ]
-            if not scholars:
-                continue
-            counts = work_queues.compare(scholars, row["boxes"], "scholar", "edition")
-            rows.append(
-                DisagreementRow(
-                    slug=slug,
-                    tablet=index.slugs[slug],
-                    release_id=row["id"],
-                    edition_id=row["set_id"],
-                    **counts,
-                )
-            )
+        rows = [DisagreementRow(**row) for row in edition_disagreements(editions, index)]
     rows.sort(key=lambda row: (-(row.differs + row.missing), -row.score, row.tablet))
     return DisagreementQueue(
         against=against, total=len(rows), items=rows[offset : offset + limit], **meta
