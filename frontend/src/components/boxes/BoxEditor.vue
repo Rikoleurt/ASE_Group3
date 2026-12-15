@@ -35,7 +35,9 @@ const emit = defineEmits([
 
 const SURFACE = ref(null)
 const SELECTED = computed(() => props.boxes.find((box) => box.id === props.selectedId) ?? null)
-const EDITED_BOX = computed(() => !props.readOnly && props.mode === 'select' ? SELECTED.value : null)
+const EDITED_BOX = computed(() =>
+  !props.readOnly && props.mode === 'select' ? SELECTED.value : null,
+)
 const BADGES = computed(() =>
   props.boxes
     .filter((box) => props.badges[box.id] && box.id !== EDITED_BOX.value?.id)

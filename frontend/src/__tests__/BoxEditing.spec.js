@@ -113,7 +113,10 @@ describe('saving the difference', () => {
 
 describe('Box editor', () => {
   function render(props = {}) {
-    wrapper = mount(BoxEditor, { attachTo: document.body, props: { imageUrl: '/t.png', boxes: COPY.boxes, ...props } })
+    wrapper = mount(BoxEditor, {
+      attachTo: document.body,
+      props: { imageUrl: '/t.png', boxes: COPY.boxes, ...props },
+    })
     return wrapper
   }
 
@@ -136,11 +139,17 @@ describe('Box editor', () => {
   it('shows just the four corner handles on the box being edited', async () => {
     render({ selectedId: 1, badges: { 1: 3, 2: 5 } })
     const handles = () => wrapper.findAll('[data-testid^="handle-"]')
-    expect(handles().map((handle) => [
-      handle.attributes('data-testid'), handle.element.style.left, handle.element.style.top,
-    ])).toEqual([
-      ['handle-nw', '10%', '10%'], ['handle-ne', '20%', '10%'],
-      ['handle-sw', '10%', '20%'], ['handle-se', '20%', '20%'],
+    expect(
+      handles().map((handle) => [
+        handle.attributes('data-testid'),
+        handle.element.style.left,
+        handle.element.style.top,
+      ]),
+    ).toEqual([
+      ['handle-nw', '10%', '10%'],
+      ['handle-ne', '20%', '10%'],
+      ['handle-sw', '10%', '20%'],
+      ['handle-se', '20%', '20%'],
     ])
     const selected = wrapper.get('[aria-pressed="true"]')
     expect(selected.attributes('data-id')).toBe('1')

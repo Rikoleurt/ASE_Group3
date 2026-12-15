@@ -199,17 +199,10 @@ function compareLink(row) {
         data-testid="queue-items"
       >
         <template v-if="TAB === 'disagreement'">
-          <li
-            v-for="row in ITEMS"
-            :key="row.slug"
-            class="queue-row"
-            data-testid="queue-row"
-          >
-            <RouterLink
-              :to="`/tablets/${row.slug}`"
-              class="queue-tablet"
-              >{{ row.tablet }}</RouterLink
-            >
+          <li v-for="row in ITEMS" :key="row.slug" class="queue-row" data-testid="queue-row">
+            <RouterLink :to="`/tablets/${row.slug}`" class="queue-tablet">{{
+              row.tablet
+            }}</RouterLink>
             <span class="w-40 tabular-nums" :title="`${percent(row.score)} of the places differ`">
               <strong>{{ row.differs + row.missing }} of {{ row.total }}</strong> places differ
             </span>
@@ -218,10 +211,7 @@ function compareLink(row) {
               {{ row.missing }} box{{ row.missing === 1 ? '' : 'es' }} in one only,
               {{ row.agree }} agree
             </span>
-            <RouterLink
-              :to="compareLink(row)"
-              class="queue-action"
-              data-testid="queue-action"
+            <RouterLink :to="compareLink(row)" class="queue-action" data-testid="queue-action"
               >Compare</RouterLink
             >
           </li>
@@ -234,11 +224,9 @@ function compareLink(row) {
             class="queue-row"
             data-testid="queue-row"
           >
-            <RouterLink
-              :to="`/tablets/${row.slug}`"
-              class="queue-tablet"
-              >{{ row.tablet }}</RouterLink
-            >
+            <RouterLink :to="`/tablets/${row.slug}`" class="queue-tablet">{{
+              row.tablet
+            }}</RouterLink>
             <span class="w-40">
               <img
                 v-if="row.sign && row.sign !== 'unidentified'"
@@ -273,12 +261,7 @@ function compareLink(row) {
         </template>
 
         <template v-else-if="TAB === 'review'">
-          <li
-            v-for="row in ITEMS"
-            :key="row.id"
-            class="queue-row"
-            data-testid="queue-row"
-          >
+          <li v-for="row in ITEMS" :key="row.id" class="queue-row" data-testid="queue-row">
             <span class="w-56">
               {{ row.original_label }} →
               <strong>{{ row.uncertain ? 'flagged as uncertain' : row.proposed_sign }}</strong>
@@ -287,51 +270,31 @@ function compareLink(row) {
               >analysis {{ row.analysis_id }}, sign {{ row.sign_id }}, proposed
               {{ new Date(row.created_at).toLocaleDateString() }}</span
             >
-            <RouterLink
-              to="/review"
-              class="queue-action"
-              data-testid="queue-action"
+            <RouterLink to="/review" class="queue-action" data-testid="queue-action"
               >Review</RouterLink
             >
           </li>
         </template>
 
         <template v-else-if="TAB === 'no-edition'">
-          <li
-            v-for="row in ITEMS"
-            :key="row.slug"
-            class="queue-row"
-            data-testid="queue-row"
-          >
-            <RouterLink
-              :to="`/tablets/${row.slug}`"
-              class="queue-tablet"
-              >{{ row.tablet }}</RouterLink
-            >
+          <li v-for="row in ITEMS" :key="row.slug" class="queue-row" data-testid="queue-row">
+            <RouterLink :to="`/tablets/${row.slug}`" class="queue-tablet">{{
+              row.tablet
+            }}</RouterLink>
             <span class="grow text-sm text-ink/80"
               >{{ row.signs }} sign{{ row.signs === 1 ? '' : 's' }}</span
             >
-            <RouterLink
-              :to="`/tablets/${row.slug}`"
-              class="queue-action"
-              data-testid="queue-action"
+            <RouterLink :to="`/tablets/${row.slug}`" class="queue-action" data-testid="queue-action"
               >Start an edition</RouterLink
             >
           </li>
         </template>
 
         <template v-else>
-          <li
-            v-for="row in ITEMS"
-            :key="row.slug"
-            class="queue-row"
-            data-testid="queue-row"
-          >
-            <RouterLink
-              :to="`/tablets/${row.slug}`"
-              class="queue-tablet"
-              >{{ row.tablet }}</RouterLink
-            >
+          <li v-for="row in ITEMS" :key="row.slug" class="queue-row" data-testid="queue-row">
+            <RouterLink :to="`/tablets/${row.slug}`" class="queue-tablet">{{
+              row.tablet
+            }}</RouterLink>
             <span class="w-28 tabular-nums">
               <strong>{{ row.gap === 0 ? 'Tied' : `${row.gap} vote apart` }}</strong>
             </span>
@@ -344,10 +307,7 @@ function compareLink(row) {
                 ({{ release.votes }})
               </template>
             </span>
-            <RouterLink
-              :to="`/tablets/${row.slug}`"
-              class="queue-action"
-              data-testid="queue-action"
+            <RouterLink :to="`/tablets/${row.slug}`" class="queue-action" data-testid="queue-action"
               >Vote</RouterLink
             >
           </li>
