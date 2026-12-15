@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response, status
 
 from backend.app import corpus, edition_export, glyph_index
-from backend.app.auth import Admin, AdminWrite, AuthenticatedWrite, CurrentUser
+from backend.app.auth import Admin, AdminWrite, AuthenticatedWrite, CurrentUser, optional_user
 from backend.app.data_controller.analysis_data_controller import describe_sign, read_signs
 from backend.app.data_controller.edition_data_controller import EditionDataController
 from backend.app.model.analysis import ApiError, DetectedSign
@@ -36,7 +36,6 @@ from backend.app.model.edition import (
 from backend.app.notifications import notify, quote, tablet_name
 from backend.app.routes.box_set_routes import Controller
 from backend.app.services.box_sets import access, active_catalogue, build, manual_lines
-from backend.app.routes.version_routes import _optional_user
 from backend.app.sharing import level_of
 
 router = APIRouter(tags=["editions"])
@@ -166,7 +165,7 @@ def _visible_release(release_id: int, request: Request, editions, controller) ->
     if row is None:
         raise HTTPException(404, "Release not found.")
     if row["everyone"] == "none":
-        user = _optional_user(request)
+        user = optional_user(request)
         share = controller.share_of(row["set_id"], user.id) if user else None
         if user is None or level_of(row["owner_id"], "none", user.id, share) is None:
             raise HTTPException(404, "Release not found.")
@@ -319,7 +318,7 @@ def accepted_copies(editions: EditionDataController) -> list[dict]:
 def tablet_editions(slug: Slug, request: Request, editions: Editions) -> TabletEditions:
     """The released editions of a tablet open to everyone, with their votes, the accepted one, any
     admin override and its reason, and whether you may vote."""
-    return _editions(slug, editions, _optional_user(request))
+    return _editions(slug, editions, optional_user(request))
 
 
 @router.put("/tablets/{slug}/vote", response_model=TabletEditions, responses=ERRORS)

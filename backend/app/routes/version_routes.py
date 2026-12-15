@@ -3,12 +3,11 @@ C and D). The work is in services/versions.py; these routes read the request and
 
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, Query, Request, Response, status
+from fastapi import APIRouter, Path, Query, Request, status
 
-from backend.app.auth import COOKIE_NAME, AuthenticatedWrite, CurrentUser, current_user
+from backend.app.auth import AuthenticatedWrite, CurrentUser, optional_user
 from backend.app.model.analysis import ApiError
 from backend.app.model.box_set import BoxSet
-from backend.app.model.user import UserPublic
 from backend.app.model.versions import MergeRequest, TabletComparison, TabletVersions
 from backend.app.routes.box_set_routes import Controller
 from backend.app.services import versions
@@ -20,18 +19,11 @@ Slug = Annotated[str, Path(pattern=r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$", max_leng
 ERRORS = {code: {"model": ApiError} for code in (401, 404, 422, 503)}
 
 
-def _optional_user(request: Request) -> UserPublic | None:
-    try:
-        return current_user(Response(), request.cookies.get(COOKIE_NAME))
-    except HTTPException:
-        return None
-
-
 @router.get("/tablets/{slug}/versions", response_model=TabletVersions, responses=ERRORS)
 def tablet_versions(slug: Slug, request: Request, controller: Controller) -> TabletVersions:
     """The versions of a tablet you can see: the scholars' boxes, the model's (with a login), and
     the corrected copies you can open, your own first. Logged out, only the first two."""
-    return versions.list_versions(controller, slug, _optional_user(request))
+    return versions.list_versions(controller, slug, optional_user(request))
 
 
 @router.get("/tablets/{slug}/compare", response_model=TabletComparison, responses=ERRORS)
