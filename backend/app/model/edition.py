@@ -120,3 +120,7 @@ class VotingRightsChange(BaseModel):
     reason: str = Field(max_length=500)
 
     _check = field_validator("reason")(classmethod(lambda cls, value: _reason(value)))
+
+
+class ReleaseList(BaseModel):
+    items: list[ReleaseSummary]  # newest first

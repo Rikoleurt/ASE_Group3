@@ -120,8 +120,9 @@ describe('Editor shortcuts', () => {
       vi.fn((url) => {
         if (url === '/api/users/me') return json(SESSION)
         if (url === '/api/box-sets/5') return json(COPY)
-        if (url === '/api/corrections/catalogue') return json([])
+        if (url === '/api/corrections/catalogue') return json({ items: [] })
         if (/\/changes\?/.test(url)) return json({ items: [], next_cursor: null })
+        if (/\/(comments|releases)$/.test(url)) return json({ items: [] })
         return json([])
       }),
     )

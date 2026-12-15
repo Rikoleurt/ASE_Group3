@@ -236,7 +236,10 @@ def test_releasing_snapshots_the_edition_and_opens_it_for_voting(
             owner.get(f"/editions/{body['id']}").json()["boxes"][0]["sign"] == "AB77"
         )  # ...leaves the release
         assert release(owner, set_id).json()["number"] == 2
-        assert [r["number"] for r in owner.get(f"/box-sets/{set_id}/releases").json()] == [2, 1]
+        assert [r["number"] for r in owner.get(f"/box-sets/{set_id}/releases").json()["items"]] == [
+            2,
+            1,
+        ]
 
 
 def test_only_editions_are_released_and_only_by_their_managers(

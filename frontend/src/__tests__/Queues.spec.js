@@ -76,17 +76,19 @@ async function render(path = '/queues', responses = RESPONSES) {
         return {
           ok: true,
           status: 200,
-          json: async () => [
-            {
-              id: 5,
-              analysis_id: 3,
-              sign_id: 2,
-              created_at: '2026-11-25T09:00:00',
-              original_label: 'AB77 (ka)',
-              proposed_sign: 'AB01',
-              uncertain: false,
-            },
-          ],
+          json: async () => ({
+            items: [
+              {
+                id: 5,
+                analysis_id: 3,
+                sign_id: 2,
+                created_at: '2026-11-25T09:00:00',
+                original_label: 'AB77 (ka)',
+                proposed_sign: 'AB01',
+                uncertain: false,
+              },
+            ],
+          }),
         }
       }
       const body = responses[url.replace('/api/queues/', '')]

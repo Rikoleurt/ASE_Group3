@@ -73,10 +73,10 @@ function stubServer(routes) {
     if (url === '/api/users/me') return json(SESSION)
     // The history and comment panels (#86) start empty unless a test says otherwise.
     if (!routes[`${options.method ?? 'GET'} ${url}`] && /\/api\/box-sets\/\d+\/comments$/.test(url))
-      return json([])
+      return json({ items: [] })
     if (!routes[`${options.method ?? 'GET'} ${url}`] && /\/api\/box-sets\/\d+\/changes\?/.test(url))
       return json({ items: [], next_cursor: null })
-    if (url === '/api/corrections/catalogue') return json([])
+    if (url === '/api/corrections/catalogue') return json({ items: [] })
     return routes[key] ? routes[key](options) : json({ detail: `unexpected ${key}` }, 500)
   })
   vi.stubGlobal('fetch', fetch)
@@ -118,10 +118,12 @@ describe('Share dialog', () => {
     const fetch = stubServer({
       'GET /api/box-sets/5/shares': () => json(SHARING),
       'GET /api/users/search?q=an': () =>
-        json([
-          { id: 9, username: 'ahmed' },
-          { id: 10, username: 'anouk' },
-        ]),
+        json({
+          items: [
+            { id: 9, username: 'ahmed' },
+            { id: 10, username: 'anouk' },
+          ],
+        }),
       'PUT /api/box-sets/5/shares/10': () =>
         json({
           ...SHARING,
@@ -246,26 +248,28 @@ describe('Shared with me', () => {
   it('lists copies with their owner and your level', async () => {
     stubServer({
       'GET /api/users/me/shared-copies': () =>
-        json([
-          {
-            id: 5,
-            owner: 'anouk',
-            kind: 'analysis',
-            title: 'tablet.png',
-            permission: 'edit',
-            shared_with_everyone: false,
-            updated_at: '2026-11-18T09:00:00Z',
-          },
-          {
-            id: 6,
-            owner: 'ahmed',
-            kind: 'tablet',
-            title: 'HT 13',
-            permission: 'view',
-            shared_with_everyone: true,
-            updated_at: '2026-11-18T08:00:00Z',
-          },
-        ]),
+        json({
+          items: [
+            {
+              id: 5,
+              owner: 'anouk',
+              kind: 'analysis',
+              title: 'tablet.png',
+              permission: 'edit',
+              shared_with_everyone: false,
+              updated_at: '2026-11-18T09:00:00Z',
+            },
+            {
+              id: 6,
+              owner: 'ahmed',
+              kind: 'tablet',
+              title: 'HT 13',
+              permission: 'view',
+              shared_with_everyone: true,
+              updated_at: '2026-11-18T08:00:00Z',
+            },
+          ],
+        }),
     })
     await renderPage(SharedView, '/shared', '/shared')
     const rows = wrapper.findAll('[data-testid="shared-copy"]')
@@ -277,7 +281,7 @@ describe('Shared with me', () => {
   })
 
   it('says when nothing is shared, and sends logged-out visitors to log in', async () => {
-    stubServer({ 'GET /api/users/me/shared-copies': () => json([]) })
+    stubServer({ 'GET /api/users/me/shared-copies': () => json({ items: [] }) })
     await renderPage(SharedView, '/shared', '/shared')
     expect(wrapper.text()).toContain('Nothing has been shared with you yet.')
     wrapper.unmount()

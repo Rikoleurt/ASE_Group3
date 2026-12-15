@@ -17,11 +17,12 @@ from backend.app.data_controller.correction_data_controller import (
 from backend.app.reading_pipeline.catalogue import catalogue, catalogue_sign, sign_key
 from backend.app.model.analysis import ApiError
 from backend.app.model.correction import (
-    CatalogueSign,
     CorrectionCreate,
     CorrectionExportTablet,
+    CorrectionList,
     CorrectionReview,
     ReviewStatus,
+    SignCatalogue,
     SignCorrection,
 )
 from backend.app.model.user import UserPublic
@@ -51,9 +52,9 @@ Reviewer = Annotated[UserPublic, Depends(require_reviewer)]
 ReviewerWrite = Annotated[UserPublic, Depends(require_reviewer_write)]
 
 
-@router.get("/corrections/catalogue", response_model=list[CatalogueSign])
-def sign_catalogue() -> list[CatalogueSign]:
-    return catalogue()
+@router.get("/corrections/catalogue", response_model=SignCatalogue)
+def sign_catalogue() -> SignCatalogue:
+    return SignCatalogue(items=catalogue())
 
 
 @router.post(
@@ -86,18 +87,18 @@ def submit(
 
 @router.get(
     "/analysis/{analysis_id}/corrections",
-    response_model=list[SignCorrection],
+    response_model=CorrectionList,
     responses={code: {"model": ApiError} for code in (401, 503)},
 )
 def my_corrections(
     analysis_id: Identifier, user: CurrentUser, controller: CorrectionController
-) -> list[SignCorrection]:
-    return controller.list_for_analysis(user.id, analysis_id)
+) -> CorrectionList:
+    return CorrectionList(items=controller.list_for_analysis(user.id, analysis_id))
 
 
 @router.get(
     "/corrections",
-    response_model=list[SignCorrection],
+    response_model=CorrectionList,
     responses={code: {"model": ApiError} for code in (401, 403, 503)},
 )
 def review_queue(
@@ -105,8 +106,9 @@ def review_queue(
     controller: CorrectionController,
     review_status: Annotated[ReviewStatus, Query(alias="status")] = "pending",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
-) -> list[SignCorrection]:
-    return controller.list_by_status(review_status, limit)
+) -> CorrectionList:
+    """The review queue, oldest first; at most `limit` (200), with no further pages."""
+    return CorrectionList(items=controller.list_by_status(review_status, limit))
 
 
 @router.post(

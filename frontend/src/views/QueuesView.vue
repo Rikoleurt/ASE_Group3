@@ -84,9 +84,9 @@ async function load(more = false) {
     if (!response.ok) throw new Error('This queue could not be loaded. Please try again.')
     const body = await response.json()
     if (mine !== request) return
-    if (Array.isArray(body)) {
-      ITEMS.value = body // the review queue: corrections
-      TOTAL.value = body.length
+    if (TAB.value === 'review') {
+      ITEMS.value = body.items // the review queue: every pending correction, up to 200
+      TOTAL.value = body.items.length
     } else {
       const { items, total, ...meta } = body
       ITEMS.value = more ? [...ITEMS.value, ...items] : items

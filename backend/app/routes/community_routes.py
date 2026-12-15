@@ -15,6 +15,7 @@ from backend.app.model.analysis import ApiError
 from backend.app.model.community import (
     CommunityCommentCreate,
     DiscussionComment,
+    DiscussionCommentList,
     DiscussionCreate,
     DiscussionDetail,
     DiscussionFilter,
@@ -134,12 +135,12 @@ def image(discussion_id: DiscussionId, controller: Controller):
     )
 
 
-@router.get("/discussions/{discussion_id}/comments", response_model=list[DiscussionComment])
+@router.get("/discussions/{discussion_id}/comments", response_model=DiscussionCommentList)
 def comments(discussion_id: DiscussionId, controller: Controller):
     result = controller.list_comments(discussion_id)
     if result is None:
         raise HTTPException(404, "Discussion not found.")
-    return result
+    return DiscussionCommentList(items=result)
 
 
 @router.post(

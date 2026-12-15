@@ -166,6 +166,22 @@
         "title": "AnalysisComment",
         "type": "object"
       },
+      "AnalysisCommentList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnalysisComment"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AnalysisCommentList",
+        "type": "object"
+      },
       "AnalysisHistoryDetail": {
         "properties": {
           "created_at": {
@@ -1517,6 +1533,22 @@
         "title": "Comment",
         "type": "object"
       },
+      "CommentList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CommentList",
+        "type": "object"
+      },
       "CommunityCommentCreate": {
         "properties": {
           "body": {
@@ -1736,6 +1768,22 @@
           "signs"
         ],
         "title": "CorrectionExportTablet",
+        "type": "object"
+      },
+      "CorrectionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SignCorrection"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CorrectionList",
         "type": "object"
       },
       "CorrectionReview": {
@@ -2104,6 +2152,22 @@
           "body"
         ],
         "title": "DiscussionComment",
+        "type": "object"
+      },
+      "DiscussionCommentList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DiscussionComment"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "DiscussionCommentList",
         "type": "object"
       },
       "DiscussionCreate": {
@@ -3986,6 +4050,22 @@
         "title": "ReleaseCreate",
         "type": "object"
       },
+      "ReleaseList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ReleaseList",
+        "type": "object"
+      },
       "ReleaseSummary": {
         "properties": {
           "box_count": {
@@ -4570,6 +4650,22 @@
         "title": "SharedCopy",
         "type": "object"
       },
+      "SharedCopyList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SharedCopy"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SharedCopyList",
+        "type": "object"
+      },
       "Sharing": {
         "properties": {
           "everyone": {
@@ -4595,6 +4691,22 @@
           "shares"
         ],
         "title": "Sharing",
+        "type": "object"
+      },
+      "SignCatalogue": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogueSign"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SignCatalogue",
         "type": "object"
       },
       "SignCorrection": {
@@ -5409,6 +5521,22 @@
           "password"
         ],
         "title": "UserLogin",
+        "type": "object"
+      },
+      "UserMatches": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UserRef"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "UserMatches",
         "type": "object"
       },
       "UserPublic": {
@@ -6585,11 +6713,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SignCorrection"
-                  },
-                  "title": "Response My Corrections Analysis  Analysis Id  Corrections Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/CorrectionList"
                 }
               }
             },
@@ -8023,11 +8147,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Comment"
-                  },
-                  "title": "Response List Comments Box Sets  Set Id  Comments Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/CommentList"
                 }
               }
             },
@@ -8542,11 +8662,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ReleaseSummary"
-                  },
-                  "title": "Response Edition Releases Box Sets  Set Id  Releases Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/ReleaseList"
                 }
               }
             },
@@ -9417,11 +9533,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/DiscussionComment"
-                  },
-                  "title": "Response Comments Community Discussions  Discussion Id  Comments Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/DiscussionCommentList"
                 }
               }
             },
@@ -10263,6 +10375,7 @@
     },
     "/corrections": {
       "get": {
+        "description": "The review queue, oldest first; at most `limit` (200), with no further pages.",
         "operationId": "review_queue_corrections_get",
         "parameters": [
           {
@@ -10298,11 +10411,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SignCorrection"
-                  },
-                  "title": "Response Review Queue Corrections Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/CorrectionList"
                 }
               }
             },
@@ -10368,11 +10477,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CatalogueSign"
-                  },
-                  "title": "Response Sign Catalogue Corrections Catalogue Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/SignCatalogue"
                 }
               }
             },
@@ -14172,11 +14277,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AnalysisComment"
-                  },
-                  "title": "Response List Comments Users Me Analyses  Analysis Id  Comments Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/AnalysisCommentList"
                 }
               }
             },
@@ -14441,11 +14542,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SharedCopy"
-                  },
-                  "title": "Response Shared With Me Users Me Shared Copies Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/SharedCopyList"
                 }
               }
             },
@@ -14606,11 +14703,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/UserRef"
-                  },
-                  "title": "Response Search Users Users Search Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/UserMatches"
                 }
               }
             },

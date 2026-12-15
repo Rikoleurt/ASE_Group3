@@ -49,7 +49,7 @@ afterEach(() => {
 function serveCatalogue() {
   const fetch = vi.fn(async (url) =>
     url === '/api/corrections/catalogue'
-      ? { ok: true, json: async () => CATALOGUE }
+      ? { ok: true, json: async () => ({ items: CATALOGUE }) }
       : { ok: false, status: 404, json: async () => ({}) },
   )
   vi.stubGlobal('fetch', fetch)

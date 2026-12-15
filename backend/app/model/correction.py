@@ -72,3 +72,11 @@ class CorrectionExportTablet(BaseModel):
     width: int
     height: int
     signs: list[CorrectionExportSign]
+
+
+class SignCatalogue(BaseModel):
+    items: list[CatalogueSign]
+
+
+class CorrectionList(BaseModel):
+    items: list[SignCorrection]

@@ -126,3 +126,7 @@ class AnalysisComment(BaseModel):
     author_id: int
     created_at: datetime
     body: str
+
+
+class AnalysisCommentList(BaseModel):
+    items: list[AnalysisComment]

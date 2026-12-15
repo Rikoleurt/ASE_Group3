@@ -21,7 +21,7 @@ const ERROR = ref('')
 
 async function load() {
   const response = await sessionFetch(`/api/box-sets/${props.setId}/releases`).catch(() => null)
-  if (response?.ok) RELEASES.value = await response.json()
+  if (response?.ok) RELEASES.value = (await response.json()).items
 }
 onMounted(load)
 

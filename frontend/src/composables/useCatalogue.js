@@ -9,8 +9,8 @@ export function useCatalogue() {
   if (!loading) {
     loading = fetch('/api/corrections/catalogue')
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error('catalogue'))))
-      .then((signs) => {
-        CATALOGUE.value = Array.isArray(signs) ? signs : []
+      .then((body) => {
+        CATALOGUE.value = Array.isArray(body?.items) ? body.items : []
         return CATALOGUE.value
       })
       .catch(() => {

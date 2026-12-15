@@ -63,7 +63,7 @@ async function load() {
       return
     }
     if (!response.ok) throw new Error('The corrections could not be loaded. Please try again.')
-    ITEMS.value = await response.json()
+    ITEMS.value = (await response.json()).items
   } catch (failure) {
     ERROR.value = failureMessage(failure)
   } finally {

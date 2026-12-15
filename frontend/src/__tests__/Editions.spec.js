@@ -179,7 +179,7 @@ describe('Editions panel', () => {
 describe('Release panel', () => {
   it('releases with notes, but not with unsaved changes', async () => {
     const fetch = serve({
-      'GET /api/box-sets/4/releases': () => json([]),
+      'GET /api/box-sets/4/releases': () => json({ items: [] }),
       'POST /api/box-sets/4/releases': () => json({ id: 9, number: 1 }, 201),
     })
     await mountWith(ReleasePanel, { setId: 4, canRelease: true, dirty: true })
@@ -200,7 +200,7 @@ describe('Release panel', () => {
   it('lists the releases, and offers no release button to viewers', async () => {
     serve({
       'GET /api/box-sets/4/releases': () =>
-        json([release(9, { number: 2, notes: 'Line 2 fixed' }), release(8)]),
+        json({ items: [release(9, { number: 2, notes: 'Line 2 fixed' }), release(8)] }),
     })
     await mountWith(ReleasePanel, { setId: 4, canRelease: false })
     expect(

@@ -24,7 +24,7 @@ async function render(path = '/profile/history', stubs = {}) {
   return router
 }
 it('loads rows and opens the saved result without uploading or running inference', async () => {
-  const fetch = vi.fn(async (url) => ({ ok: true, json: async () => url.includes('?')
+  const fetch = vi.fn(async (url) => ({ ok: true, json: async () => url.endsWith('/comments') ? { items: [] } : url.includes('?')
     ? { items: [metadata], next_cursor: null }
     : { ...metadata, result: analysis } }))
   vi.stubGlobal('fetch', fetch)
@@ -81,7 +81,7 @@ it.each(['/profile/history', '/profile/history/12'])('redirects an expired sessi
   expect(router.currentRoute.value.query.redirect).toBe(path)
 })
 it('falls back to the saved results when the kept image cannot be loaded', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ ...metadata, image_url: '/api/analysis/12/image', result: analysis }) })))
+  vi.stubGlobal('fetch', vi.fn(async (url) => ({ ok: true, json: async () => (url.endsWith('/comments') ? { items: [] } : { ...metadata, image_url: '/api/analysis/12/image', result: analysis }) })))
   await render('/profile/history/12')
   await wrapper.get('[data-testid="history-image"] img').trigger('error')
   expect(wrapper.find('[data-testid="history-image"]').exists()).toBe(false)
@@ -92,7 +92,8 @@ it('opens the corrected copy from a saved analysis', async () => {
   const fetch = vi.fn(async (url) => url === '/api/box-sets'
     ? { ok: true, status: 201, json: async () => ({ id: 5 }) }
     : url === '/api/users/me' ? { ok: true, json: async () => ({ user: { id: 1 }, csrf_token: 'csrf' }) }
-      : { ok: true, json: async () => ({ ...metadata, image_url: '/api/analysis/12/image', result: { ...analysis, trained: true } }) })
+      : url.endsWith('/comments') ? { ok: true, json: async () => ({ items: [] }) }
+        : { ok: true, json: async () => ({ ...metadata, image_url: '/api/analysis/12/image', result: { ...analysis, trained: true } }) })
   vi.stubGlobal('fetch', fetch)
   const router = await render('/profile/history/12')
   router.addRoute({ path: '/box-sets/:id', component: { template: '<p>Editor</p>' } })
@@ -103,7 +104,7 @@ it('opens the corrected copy from a saved analysis', async () => {
   expect(router.currentRoute.value.path).toBe('/box-sets/5')
 })
 it('offers no box correction for the generic model', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ ...metadata, image_url: '/api/analysis/12/image', result: { ...analysis, trained: false } }) })))
+  vi.stubGlobal('fetch', vi.fn(async (url) => ({ ok: true, json: async () => (url.endsWith('/comments') ? { items: [] } : { ...metadata, image_url: '/api/analysis/12/image', result: { ...analysis, trained: false } }) })))
   await render('/profile/history/12')
   expect(wrapper.find('[data-testid="correct-boxes"]').exists()).toBe(false)
 })
@@ -123,7 +124,7 @@ it('restricts post-login destinations to local paths', () => {
 
 it('opens a symbol discussion from saved boxes without needing a stored crop', async () => {
   const saved = { ...metadata, result: analysis, image_url: '/api/analysis/12/image' }
-  vi.stubGlobal('fetch', vi.fn(async (url) => ({ ok: true, json: async () => url.endsWith('/comments') ? [] : saved })))
+  vi.stubGlobal('fetch', vi.fn(async (url) => ({ ok: true, json: async () => url.endsWith('/comments') ? { items: [] } : saved })))
   await render('/profile/history/12', { SymbolDiscussionDialog: {
     props: ['analysisId', 'symbol', 'filename'],
     template: '<div data-testid="symbol-dialog">{{ analysisId }} / {{ symbol.id }} / {{ filename }}</div>',

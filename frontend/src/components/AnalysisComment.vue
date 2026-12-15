@@ -39,7 +39,7 @@ async function loadComments() {
   loading.value = true
   error.value = ''
   try {
-    comments.value = await api(`/api/users/me/analyses/${props.analysisId}/comments`)
+    comments.value = (await api(`/api/users/me/analyses/${props.analysisId}/comments`)).items
   } catch (e) {
     error.value = e.message
   } finally {

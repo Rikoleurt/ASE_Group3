@@ -65,7 +65,7 @@ def test_anonymous_visitors_can_read_but_cannot_publish(monkeypatch):
     with TestClient(app) as client:
         assert client.get("/community/discussions").json()["items"][0]["id"] == 3
         assert client.get("/community/discussions/3").json()["result"]["summary"] == "One sign"
-        assert client.get("/community/discussions/3/comments").json() == []
+        assert client.get("/community/discussions/3/comments").json()["items"] == []
         assert (
             client.post(
                 "/community/discussions", json={"analysis_id": 12, "title": "Tablet"}

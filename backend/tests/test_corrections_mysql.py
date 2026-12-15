@@ -52,14 +52,14 @@ def test_corrections_are_kept_reviewed_and_exported(monkeypatch):
         second = owner.post(path, json={"sign_id": 1, "proposed_sign": "AB02"})
         flag = owner.post(path, json={"sign_id": 1, "uncertain": True, "note": "worn"})
         assert second.status_code == flag.status_code == 201
-        assert [item["id"] for item in owner.get(path).json()] == [
+        assert [item["id"] for item in owner.get(path).json()["items"]] == [
             first.json()["id"],
             second.json()["id"],
             flag.json()["id"],
         ]
 
         assert other.post(path, json={"sign_id": 1, "uncertain": True}).status_code == 404
-        assert other.get(path).json() == []
+        assert other.get(path).json()["items"] == []
         assert owner.get("/corrections").status_code == 403
         # A reviewer's own correction waits for another reviewer.
         own_analysis = reviewer.post(
@@ -75,7 +75,7 @@ def test_corrections_are_kept_reviewed_and_exported(monkeypatch):
             == 403
         )
 
-        queued = {item["id"] for item in reviewer.get("/corrections?limit=200").json()}
+        queued = {item["id"] for item in reviewer.get("/corrections?limit=200").json()["items"]}
         assert {first.json()["id"], second.json()["id"], flag.json()["id"]} <= queued
         assert (
             reviewer.post(

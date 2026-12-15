@@ -22,7 +22,7 @@ from backend.app.model.edition import (
     OverrideRequest,
     Release,
     ReleaseCreate,
-    ReleaseSummary,
+    ReleaseList,
     TabletEditions,
     VoteRequest,
     VotingRights,
@@ -62,12 +62,12 @@ def release_edition(
     return editions_service.release(controller, editions, set_id, user, request.notes)
 
 
-@router.get("/box-sets/{set_id}/releases", response_model=list[ReleaseSummary], responses=ERRORS)
+@router.get("/box-sets/{set_id}/releases", response_model=ReleaseList, responses=ERRORS)
 def edition_releases(
     set_id: Identifier, user: CurrentUser, controller: Controller, editions: Editions
-) -> list[ReleaseSummary]:
+) -> ReleaseList:
     """The releases of an edition you can see, newest first."""
-    return editions_service.releases_of(controller, editions, set_id, user)
+    return ReleaseList(items=editions_service.releases_of(controller, editions, set_id, user))
 
 
 @router.get("/editions/{release_id}", response_model=Release, responses=ERRORS)

@@ -29,6 +29,10 @@ class UserRef(BaseModel):
     username: str
 
 
+class UserMatches(BaseModel):
+    items: list[UserRef]
+
+
 class Share(BaseModel):
     user: UserRef
     permission: ShareLevel
@@ -55,6 +59,10 @@ class SharedCopy(BaseModel):
     permission: ShareLevel  # your level: your own share or the everyone-level, whichever is higher
     shared_with_everyone: bool
     updated_at: str
+
+
+class SharedCopyList(BaseModel):
+    items: list[SharedCopy]  # most recently changed first
 
 
 def get_user_data_controller() -> UserDataController:
@@ -85,13 +93,13 @@ def _sharing(shares: BoxShareDataController, set_id: int, everyone: str) -> Shar
     )
 
 
-@router.get("/users/search", response_model=list[UserRef], responses=ERRORS)
+@router.get("/users/search", response_model=UserMatches, responses=ERRORS)
 def search_users(
     user: CurrentUser, users: Users, q: Annotated[str, Query(min_length=2, max_length=255)]
-) -> list[UserRef]:
+) -> UserMatches:
     """Usernames starting with `q`, to share with. Logged-in users only; at most 10; never emails."""
     rows = users.search_usernames(q.strip(), 10, user.id)
-    return [UserRef(**row) for row in rows]
+    return UserMatches(items=[UserRef(**row) for row in rows])
 
 
 @router.get("/box-sets/{set_id}/shares", response_model=Sharing, responses=ERRORS)
@@ -179,10 +187,10 @@ def share_with_everyone(
     return _sharing(shares, set_id, request.permission)
 
 
-@router.get("/users/me/shared-copies", response_model=list[SharedCopy], responses=ERRORS)
+@router.get("/users/me/shared-copies", response_model=SharedCopyList, responses=ERRORS)
 def shared_with_me(
     user: CurrentUser, shares: Shares, limit: Annotated[int, Query(ge=1, le=200)] = 100
-) -> list[SharedCopy]:
+) -> SharedCopyList:
     """Other people's corrected copies you can open, most recently changed first."""
     rows = shares.shared_with(user.id, limit)
     copies = []
@@ -205,4 +213,4 @@ def shared_with_me(
                 .replace("+00:00", "Z"),
             )
         )
-    return copies
+    return SharedCopyList(items=copies)

@@ -166,7 +166,8 @@ describe('Editor page', () => {
       'fetch',
       vi.fn((url, options = {}) => {
         if (url === '/api/users/me') return json({ user: { id: 7 }, csrf_token: 'c' })
-        if (url === '/api/corrections/catalogue' || url.endsWith('/comments')) return json([])
+        if (url === '/api/corrections/catalogue' || url.endsWith('/comments'))
+          return json({ items: [] })
         if (url.includes('/changes?')) return json({ items: [], next_cursor: null })
         if (options.method === 'PATCH')
           return new Promise((resolve) => {
@@ -265,7 +266,7 @@ describe('Comments', () => {
   it('keeps a draft per thread', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => json([])),
+      vi.fn(() => json({ items: [] })),
     )
     wrapper = mount(BoxComments, { props: { setId: 5, boxId: 1, canComment: true } })
     await flushPromises()

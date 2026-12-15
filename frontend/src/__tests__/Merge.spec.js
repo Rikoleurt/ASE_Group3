@@ -92,7 +92,7 @@ describe('Merge page', () => {
       if (url === '/api/users/me')
         return json({ user: { id: 7, username: 'dev', email: 'd@x.co' }, csrf_token: 'csrf' })
       if (url.startsWith('/api/tablets/HT-13/compare')) return json(COMPARISON)
-      if (url === '/api/corrections/catalogue') return json([])
+      if (url === '/api/corrections/catalogue') return json({ items: [] })
       if (url === '/api/box-sets/merge' && options.method === 'POST') return merge(options)
       return json({ detail: 'Not found.' }, 404)
     })
