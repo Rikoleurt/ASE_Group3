@@ -36,6 +36,9 @@ export const marksOf = (box) => ({
   ...box?.marks,
   alternatives: [...(box?.marks?.alternatives ?? [])],
 })
+// A box that started as one of the scholars' signs has its position on the tablet; others none.
+export const positionOf = (box) => (box?.source?.kind === 'scholar' ? box.source.box_id : null)
+
 const sameMarks = (a, b) => JSON.stringify(marksOf(a)) === JSON.stringify(marksOf(b))
 
 /**
