@@ -34,7 +34,8 @@ from backend.app.model.edition import (
     VotingRightsChange,
 )
 from backend.app.notifications import notify, quote, tablet_name
-from backend.app.routes.box_set_routes import Controller, _catalogue, access, build, manual_lines
+from backend.app.routes.box_set_routes import Controller
+from backend.app.services.box_sets import access, active_catalogue, build, manual_lines
 from backend.app.routes.version_routes import _optional_user
 from backend.app.sharing import level_of
 
@@ -70,7 +71,7 @@ def _release(row: dict, reading: bool = False) -> Release:
         contributors=row.get("contributors") or [],
     )
     if reading:
-        catalogue = _catalogue()
+        catalogue = active_catalogue()
         signs = [
             DetectedSign(
                 id=box.id,
