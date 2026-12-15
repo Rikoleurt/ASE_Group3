@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from backend.app.box_edits import EditError, plan_revert, state
 from backend.app.data_controller.analysis_data_controller import AnalysisDataController
+from backend.app.services import analysis as reader
 from backend.app.data_controller.user_data_controller import LastAdmin, UserDataController
 from backend.app.main import app
 from backend.app.model.box_set import MAX_BOXES, EditBox
@@ -71,7 +72,7 @@ def test_comments_are_limited_per_person(monkeypatch):
 
 def test_uploads_are_limited_per_person_per_day(monkeypatch):
     monkeypatch.setattr("backend.app.rate_limit.UPLOADS.limit", 1)
-    monkeypatch.setattr(AnalysisDataController, "analyze", lambda *a, **kw: result())
+    monkeypatch.setattr(reader, "analyze", lambda *a, **kw: result())
     monkeypatch.setattr(
         AnalysisDataController,
         "save_analysis",
@@ -93,7 +94,7 @@ def test_uploads_are_limited_per_person_per_day(monkeypatch):
 
 def test_oversized_or_unsized_uploads_are_refused_before_reading(monkeypatch):
     analyze = MagicMock()
-    monkeypatch.setattr(AnalysisDataController, "analyze", analyze)
+    monkeypatch.setattr(reader, "analyze", analyze)
     with TestClient(app) as client:
         big = client.post(
             "/analysis",

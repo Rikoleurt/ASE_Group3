@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.auth import COOKIE_NAME, token_hash
-from backend.app.data_controller.analysis_data_controller import AnalysisDataController
+from backend.app.services import analysis as reader
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.main import app
 from backend.tests.test_history import png, result
@@ -17,7 +17,7 @@ pytestmark = [pytest.mark.mysql, pytest.mark.skipif(os.getenv("RUN_MYSQL_TESTS")
 
 def test_history_survives_new_session_and_is_private(monkeypatch):
     monkeypatch.setenv("SESSION_COOKIE_SECURE", "1")
-    monkeypatch.setattr(AnalysisDataController, "analyze", lambda *a, **kw: result())
+    monkeypatch.setattr(reader, "analyze", lambda *a, **kw: result())
     controller = UserDataController()
     users = []
     name = uuid4().hex

@@ -10,6 +10,7 @@ from PIL import Image
 
 from backend.app.auth import COOKIE_NAME, csrf_token, token_hash
 from backend.app.data_controller.analysis_data_controller import AnalysisDataController
+from backend.app.services import analysis as reader
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.main import app
 from backend.app.model.analysis import AnalysisMetadata, AnalysisResult, DetectedSign
@@ -44,7 +45,7 @@ def client(monkeypatch):
 
 def test_authentication_is_required_before_inference(monkeypatch):
     analyze = MagicMock()
-    monkeypatch.setattr(AnalysisDataController, "analyze", analyze)
+    monkeypatch.setattr(reader, "analyze", analyze)
     with TestClient(app) as client:
         for path in ("/users/me", "/users/me/analyses", "/users/me/analyses/1"):
             response = client.get(path)
@@ -61,7 +62,7 @@ def test_unknown_session_is_rejected(client):
 
 def test_write_requires_csrf_bound_to_session(client, monkeypatch):
     analyze = MagicMock()
-    monkeypatch.setattr(AnalysisDataController, "analyze", analyze)
+    monkeypatch.setattr(reader, "analyze", analyze)
     for token in ("", csrf_token("another-session")):
         response = client.post("/analysis", files={"file": ("a.png", png())}, headers={"X-CSRF-Token": token})
         assert response.status_code == 403
@@ -75,7 +76,7 @@ def test_login_requires_non_simple_header():
 
 
 def test_save_uses_server_identity_and_actual_file_metadata(client, monkeypatch):
-    monkeypatch.setattr(AnalysisDataController, "analyze", lambda *args, **kwargs: result())
+    monkeypatch.setattr(reader, "analyze", lambda *args, **kwargs: result())
     save = MagicMock(return_value=AnalysisMetadata(id=12, created_at=datetime.now(timezone.utc), filename="photo.jpg", format="PNG", size_bytes=len(png())))
     monkeypatch.setattr(AnalysisDataController, "save_analysis", save)
     response = client.post("/analysis", data={"user_id": "999"}, files={"file": ("../photo.jpg", png(), "image/jpeg")})
@@ -86,7 +87,7 @@ def test_save_uses_server_identity_and_actual_file_metadata(client, monkeypatch)
 
 
 def test_failed_save_is_not_reported_as_success(client, monkeypatch):
-    monkeypatch.setattr(AnalysisDataController, "analyze", lambda *args, **kwargs: result())
+    monkeypatch.setattr(reader, "analyze", lambda *args, **kwargs: result())
     monkeypatch.setattr(AnalysisDataController, "save_analysis", MagicMock(side_effect=DatabaseError()))
     response = client.post("/analysis", files={"file": ("a.png", png())})
     assert response.status_code == 503
