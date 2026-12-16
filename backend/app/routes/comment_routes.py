@@ -15,7 +15,8 @@ from backend.app.model.analysis import ApiError
 from backend.app.model.box_set import Author
 from backend.app.notifications import copy_name, notify, quote
 from backend.app.rate_limit import COMMENTS
-from backend.app.routes.box_set_routes import Controller, access
+from backend.app.routes.box_set_routes import Controller
+from backend.app.services.box_sets import access
 from backend.app.sharing import allows
 
 router = APIRouter(tags=["box set comments"])

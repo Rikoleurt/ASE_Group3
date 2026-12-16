@@ -7,7 +7,8 @@ from pydantic import BaseModel
 
 from backend.app import corpus_search, glyph_index
 from backend.app.model.analysis import ApiError
-from backend.app.routes.edition_routes import Editions, _editions, _release
+from backend.app.routes.edition_routes import Editions
+from backend.app.services.editions import release_view, tablet_editions
 
 router = APIRouter(tags=["corpus search"])
 ERRORS = {code: {"model": ApiError} for code in (422, 503)}
@@ -62,11 +63,11 @@ def _edition_lines(editions) -> tuple[list[corpus_search.Line], dict[str, int]]:
     lines, release_ids = [], {}
     index = glyph_index.get_index()
     for slug in editions.released_tablets():
-        accepted = _editions(slug, editions, None).accepted_release_id
+        accepted = tablet_editions(slug, editions, None).accepted_release_id
         row = editions.release(accepted) if accepted else None
         if row is None:
             continue
-        release = _release(row, reading=True)
+        release = release_view(row, reading=True)
         signs = {sign.id: sign for sign in release.reading.signs}
         lines.extend(
             corpus_search.edition_lines(

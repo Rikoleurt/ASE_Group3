@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from mysql.connector import Error as DatabaseError
 from backend.app import tablet_demo
+from backend.app.services.errors import ServiceError
 from backend.app.routes.reading_routes import router as reading_router
 from backend.app.routes.tablet_demo_routes import router as tablet_demo_router
 from backend.app.routes.user_routes import router as user_router
@@ -72,6 +73,12 @@ async def database_unavailable(request, error):
     log.error("Database error on %s %s", request.method, request.url.path, exc_info=error)
     return JSONResponse(status_code=503, content={"detail": "Storage is unavailable. Please try again."},
                         headers={"Cache-Control": "no-store"})
+
+
+@app.exception_handler(ServiceError)
+async def service_refused(_request, error: ServiceError):
+    """A service's refusal (services/errors.py): its status and its message, as HTTPException would."""
+    return JSONResponse(status_code=error.status, content={"detail": error.message})
 
 
 @app.middleware("http")

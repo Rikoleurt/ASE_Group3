@@ -49,6 +49,15 @@ def current_user(
 CurrentUser = Annotated[UserPublic, Depends(current_user)]
 
 
+def optional_user(request: Request) -> UserPublic | None:
+    """The logged-in user, or None for a visitor (or an expired session): for pages that anyone
+    may see but that show more to a logged-in user."""
+    try:
+        return current_user(Response(), request.cookies.get(COOKIE_NAME))
+    except HTTPException:
+        return None
+
+
 def reviewer_from_env(username: str) -> bool:
     """Named in SIGN_REVIEWERS (comma-separated, case-insensitive), the setting #52 started with."""
     reviewers = {

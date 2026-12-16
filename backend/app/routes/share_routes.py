@@ -14,7 +14,8 @@ from backend.app.data_controller.box_set_data_controller import BoxSetDataContro
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.model.analysis import ApiError
 from backend.app.notifications import copy_name, notify
-from backend.app.routes.box_set_routes import Controller, access
+from backend.app.routes.box_set_routes import Controller
+from backend.app.services.box_sets import access
 from backend.app.sharing import EveryoneLevel, ShareLevel, allows, rank
 
 router = APIRouter(tags=["sharing"])
