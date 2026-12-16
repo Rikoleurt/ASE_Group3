@@ -11,9 +11,8 @@ from backend.app import corpus, glyph_index
 from backend.app.main import app
 from backend.app.model.analysis import DetectedSign
 from backend.app.routes import glyph_routes
-from backend.app.routes.box_set_routes import get_box_set_data_controller
 from backend.tests import glyph_fixtures
-from backend.tests.test_box_sets import FakeController, login
+from backend.tests.test_box_sets import FakeController, login, use_fake
 
 STAMP = datetime(2026, 11, 18, 9, 0)
 MODEL = [
@@ -137,7 +136,7 @@ def test_missing_reader_or_tablet(client, corpus_index, monkeypatch):
 @pytest.fixture
 def fake():
     controller = FakeController()
-    app.dependency_overrides[get_box_set_data_controller] = lambda: controller
+    use_fake(controller)
     return controller
 
 

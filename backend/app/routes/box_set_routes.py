@@ -14,6 +14,7 @@ from backend.app import corpus, glyph_index
 from backend.app.routes.community_routes import tablet_response
 from backend.app.auth import AuthenticatedWrite, CurrentUser
 from backend.app.box_edits import EditError
+from backend.app.data_controller.box_edit_data_controller import BoxEditDataController
 from backend.app.data_controller.box_set_data_controller import (
     BoxSetDataController,
     MissingChange,
@@ -46,6 +47,13 @@ def get_box_set_data_controller() -> BoxSetDataController:
 
 
 Controller = Annotated[BoxSetDataController, Depends(get_box_set_data_controller)]
+
+
+def get_box_edit_data_controller() -> BoxEditDataController:
+    return BoxEditDataController()
+
+
+Edits = Annotated[BoxEditDataController, Depends(get_box_edit_data_controller)]
 
 
 def _conflict(controller: BoxSetDataController, set_id: int, level: str) -> JSONResponse:
@@ -161,12 +169,16 @@ def get_box_set(set_id: Identifier, user: CurrentUser, controller: Controller) -
     responses={409: {"model": BoxSetConflict}, 422: {"model": ApiError}, **ERRORS},
 )
 def edit_box_set(
-    set_id: Identifier, edit: BoxSetEdit, user: AuthenticatedWrite, controller: Controller
+    set_id: Identifier,
+    edit: BoxSetEdit,
+    user: AuthenticatedWrite,
+    controller: Controller,
+    edits: Edits,
 ):
     """Apply one save: add, move, resize, relabel and delete boxes. All or nothing."""
     level = access(controller, set_id, user, "edit")["permission"]
     try:
-        controller.apply(set_id, user.id, edit.version, edit.changes, catalogue_sign)
+        edits.apply(set_id, user.id, edit.version, edit.changes, catalogue_sign)
     except StaleVersion:
         return _conflict(controller, set_id, level)
     except EditError as error:
@@ -189,12 +201,13 @@ def box_set_changes(
     set_id: Identifier,
     user: CurrentUser,
     controller: Controller,
+    edits: Edits,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     before: Annotated[int | None, Query(gt=0, le=2**64 - 1)] = None,
 ) -> BoxChangePage:
     """Every change to the copy, newest first."""
     access(controller, set_id, user)
-    rows = controller.changes(set_id, limit, before)
+    rows = edits.changes(set_id, limit, before)
     items = [
         BoxChange(
             id=row["id"],
@@ -224,11 +237,12 @@ def revert_change(
     request: Revert,
     user: AuthenticatedWrite,
     controller: Controller,
+    edits: Edits,
 ):
     """Undo one change. Refused if the box was changed again since, or the change was already undone."""
     level = access(controller, set_id, user, "edit")["permission"]
     try:
-        controller.revert(set_id, user.id, change_id, request.version, catalogue_sign)
+        edits.revert(set_id, user.id, change_id, request.version, catalogue_sign)
     except StaleVersion:
         return _conflict(controller, set_id, level)
     except MissingChange as error:

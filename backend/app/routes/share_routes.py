@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, st
 from pydantic import BaseModel
 
 from backend.app.auth import AuthenticatedWrite, CurrentUser
-from backend.app.data_controller.box_set_data_controller import BoxSetDataController
+from backend.app.data_controller.box_share_data_controller import BoxShareDataController
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.model.analysis import ApiError
 from backend.app.notifications import copy_name, notify
@@ -64,8 +64,15 @@ def get_user_data_controller() -> UserDataController:
 Users = Annotated[UserDataController, Depends(get_user_data_controller)]
 
 
-def _sharing(controller: BoxSetDataController, set_id: int, everyone: str) -> Sharing:
-    rows = controller.shares(set_id)
+def get_box_share_data_controller() -> BoxShareDataController:
+    return BoxShareDataController()
+
+
+Shares = Annotated[BoxShareDataController, Depends(get_box_share_data_controller)]
+
+
+def _sharing(shares: BoxShareDataController, set_id: int, everyone: str) -> Sharing:
+    rows = shares.shares(set_id)
     return Sharing(
         everyone=everyone,
         shares=[
@@ -88,10 +95,12 @@ def search_users(
 
 
 @router.get("/box-sets/{set_id}/shares", response_model=Sharing, responses=ERRORS)
-def get_sharing(set_id: Identifier, user: CurrentUser, controller: Controller) -> Sharing:
+def get_sharing(
+    set_id: Identifier, user: CurrentUser, controller: Controller, shares: Shares
+) -> Sharing:
     """Who the copy is shared with. For the owner and people who manage it."""
     record = access(controller, set_id, user, "manage")
-    return _sharing(controller, set_id, record.get("everyone") or "none")
+    return _sharing(shares, set_id, record.get("everyone") or "none")
 
 
 @router.put(
@@ -105,6 +114,7 @@ def share(
     request: ShareRequest,
     user: AuthenticatedWrite,
     controller: Controller,
+    shares: Shares,
 ) -> Sharing:
     """Share the copy with someone, or change their level."""
     record = access(controller, set_id, user, "manage")
@@ -117,7 +127,7 @@ def share(
         controller.share_of(set_id, user_id),
     ):
         raise HTTPException(403, OWNER_ONLY_MANAGE)
-    if not controller.set_share(set_id, user_id, request.permission, user.id):
+    if not shares.set_share(set_id, user_id, request.permission, user.id):
         raise HTTPException(404, "User not found.")
     can = {"view": "view it", "comment": "comment on it", "edit": "edit it", "manage": "manage it"}[
         request.permission
@@ -130,14 +140,18 @@ def share(
         f"/box-sets/{set_id}",
         record.get("tablet_slug"),
     )
-    return _sharing(controller, set_id, record.get("everyone") or "none")
+    return _sharing(shares, set_id, record.get("everyone") or "none")
 
 
 @router.delete(
     "/box-sets/{set_id}/shares/{user_id}", status_code=status.HTTP_204_NO_CONTENT, responses=ERRORS
 )
 def unshare(
-    set_id: Identifier, user_id: Identifier, user: AuthenticatedWrite, controller: Controller
+    set_id: Identifier,
+    user_id: Identifier,
+    user: AuthenticatedWrite,
+    controller: Controller,
+    shares: Shares,
 ) -> Response:
     """Stop sharing the copy with someone. Anyone may also remove their own access."""
     record = access(controller, set_id, user, "view" if user_id == user.id else "manage")
@@ -147,26 +161,30 @@ def unshare(
         and controller.share_of(set_id, user_id) == "manage"
     ):
         raise HTTPException(403, OWNER_ONLY_MANAGE)
-    controller.remove_share(set_id, user_id)
+    shares.remove_share(set_id, user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.put("/box-sets/{set_id}/everyone", response_model=Sharing, responses=ERRORS)
 def share_with_everyone(
-    set_id: Identifier, request: EveryoneRequest, user: AuthenticatedWrite, controller: Controller
+    set_id: Identifier,
+    request: EveryoneRequest,
+    user: AuthenticatedWrite,
+    controller: Controller,
+    shares: Shares,
 ) -> Sharing:
     """Every logged-in user's level on the copy: none, view, comment or edit."""
     access(controller, set_id, user, "manage")
-    controller.set_everyone(set_id, request.permission)
-    return _sharing(controller, set_id, request.permission)
+    shares.set_everyone(set_id, request.permission)
+    return _sharing(shares, set_id, request.permission)
 
 
 @router.get("/users/me/shared-copies", response_model=list[SharedCopy], responses=ERRORS)
 def shared_with_me(
-    user: CurrentUser, controller: Controller, limit: Annotated[int, Query(ge=1, le=200)] = 100
+    user: CurrentUser, shares: Shares, limit: Annotated[int, Query(ge=1, le=200)] = 100
 ) -> list[SharedCopy]:
     """Other people's corrected copies you can open, most recently changed first."""
-    rows = controller.shared_with(user.id, limit)
+    rows = shares.shared_with(user.id, limit)
     copies = []
     for row in rows:
         everyone = row["everyone"] if row["everyone"] != "none" else None

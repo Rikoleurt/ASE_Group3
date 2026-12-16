@@ -23,7 +23,13 @@ from backend.app.data_controller.box_set_data_controller import (
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.main import app
 from backend.app.model.user import UserPublic
-from backend.app.routes.box_set_routes import get_box_set_data_controller
+from backend.app.routes.box_set_routes import (
+    get_box_edit_data_controller,
+    get_box_set_data_controller,
+)
+from backend.app.routes.comment_routes import get_box_comment_data_controller
+from backend.app.data_controller.box_edit_data_controller import BoxEditDataController
+from backend.app.routes.share_routes import get_box_share_data_controller
 from backend.tests.test_history import png
 
 STAMP = datetime(2026, 11, 18, 9, 0)
@@ -448,10 +454,21 @@ def login(monkeypatch, user_id=7):
     return client
 
 
+def use_fake(controller) -> None:
+    """Serve the copies, their edits, shares and comments from one in-memory controller."""
+    for getter in (
+        get_box_set_data_controller,
+        get_box_edit_data_controller,
+        get_box_share_data_controller,
+        get_box_comment_data_controller,
+    ):
+        app.dependency_overrides[getter] = lambda: controller
+
+
 @pytest.fixture
 def fake():
     controller = FakeController()
-    app.dependency_overrides[get_box_set_data_controller] = lambda: controller
+    use_fake(controller)
     yield controller
     app.dependency_overrides.clear()
 
@@ -735,7 +752,7 @@ def test_controller_refuses_a_stale_version_before_writing(monkeypatch):
     controller, connection, cursor = sql_controller(monkeypatch)
     cursor.fetchone.return_value = {"version": 3}
     with pytest.raises(StaleVersion):
-        controller.apply(1, 7, 2, [], lambda sign: sign)
+        BoxEditDataController().apply(1, 7, 2, [], lambda sign: sign)
     sql, params = cursor.execute.call_args.args
     assert "FOR UPDATE" in sql and params == (1,)
     connection.rollback.assert_called_once()

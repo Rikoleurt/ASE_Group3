@@ -8,13 +8,12 @@ from mysql.connector.errorcode import ER_NO_REFERENCED_ROW_2
 from mysql.connector.errors import IntegrityError
 
 from backend.app.image_storage import store_image
-from backend.app.data_controller.box_set_data_controller import BoxSetDataController
+from backend.app.data_controller.box_share_data_controller import BoxShareDataController
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.main import app
-from backend.app.routes.box_set_routes import get_box_set_data_controller
 from backend.app.routes.share_routes import get_user_data_controller
 from backend.app.sharing import allows, level_of, rank
-from backend.tests.test_box_sets import FakeController, login
+from backend.tests.test_box_sets import FakeController, login, use_fake
 from backend.tests.test_history import png
 
 OWNER, OTHER = 7, 8
@@ -42,7 +41,7 @@ def fake():
     controller = FakeController()
     controller.create_from_analysis(OWNER, 12)
     controller.analyses[12]["image"] = (store_image(png(), "PNG"), "PNG")
-    app.dependency_overrides[get_box_set_data_controller] = lambda: controller
+    use_fake(controller)
     yield controller
     app.dependency_overrides.clear()
 
@@ -301,7 +300,7 @@ def test_sharing_with_a_deleted_account_is_refused(monkeypatch):
         errno=ER_NO_REFERENCED_ROW_2
     )
     monkeypatch.setattr("mysql.connector.connect", lambda **kwargs: connection)
-    assert BoxSetDataController().set_share(1, 404, "view", 7) is False
+    assert BoxShareDataController().set_share(1, 404, "view", 7) is False
 
 
 def test_storage_errors_are_503(fake, monkeypatch):

@@ -5,10 +5,9 @@ from unittest.mock import MagicMock
 import pytest
 from mysql.connector import Error as DatabaseError
 
-from backend.app.data_controller.box_set_data_controller import BoxSetDataController
+from backend.app.data_controller.box_comment_data_controller import BoxCommentDataController
 from backend.app.main import app
-from backend.app.routes.box_set_routes import get_box_set_data_controller
-from backend.tests.test_box_sets import FakeController, login
+from backend.tests.test_box_sets import FakeController, login, use_fake
 
 OWNER, OTHER = 7, 8
 
@@ -17,7 +16,7 @@ OWNER, OTHER = 7, 8
 def fake():
     controller = FakeController()
     controller.create_from_analysis(OWNER, 12)
-    app.dependency_overrides[get_box_set_data_controller] = lambda: controller
+    use_fake(controller)
     yield controller
     app.dependency_overrides.clear()
 
@@ -121,7 +120,7 @@ def test_comment_queries_are_scoped_to_the_copy(monkeypatch):
     connection = MagicMock()
     connection.cursor.return_value.fetchall.return_value = []
     monkeypatch.setattr("mysql.connector.connect", lambda **kwargs: connection)
-    controller = BoxSetDataController()
+    controller = BoxCommentDataController()
     controller.comments(1, 2)
     sql, params = connection.cursor.return_value.execute.call_args.args
     assert "WHERE c.set_id = %s AND c.box_id = %s" in sql and params == (1, 2, 500)
