@@ -42,7 +42,7 @@ class MentionDataController(DataController):
                 )
                 for row in rows[:limit]
             ],
-            next_after=rows[limit - 1]["id"] if len(rows) > limit else None,
+            next_cursor=rows[limit - 1]["id"] if len(rows) > limit else None,
         )
 
     def search_symbol_mentions(
@@ -67,7 +67,7 @@ class MentionDataController(DataController):
         ]
         return MentionPage(
             items=matches[:limit],
-            next_after=matches[limit - 1].sign_id if len(matches) > limit else None,
+            next_cursor=matches[limit - 1].sign_id if len(matches) > limit else None,
         )
 
     def get_public_symbol(self, analysis_id: int, sign_id: int) -> PublicSymbol | None:

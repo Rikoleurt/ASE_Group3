@@ -134,14 +134,14 @@ async function load(more = false) {
   try {
     const query = new URLSearchParams({
       limit: PAGE,
-      ...(more && NEXT.value ? { before: NEXT.value } : {}),
+      ...(more && NEXT.value ? { cursor: NEXT.value } : {}),
     })
     const response = await sessionFetch(`/api/box-sets/${props.setId}/changes?${query}`)
     if (!response.ok) throw new Error('The history could not be loaded.')
     const page = await response.json()
     if (mine !== requestId) return
     CHANGES.value = more ? [...CHANGES.value, ...page.items] : page.items
-    NEXT.value = page.next_before
+    NEXT.value = page.next_cursor
   } catch (failure) {
     if (mine === requestId) ERROR.value = failureMessage(failure)
   } finally {

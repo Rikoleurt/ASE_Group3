@@ -68,8 +68,8 @@ async function load() {
     if (request !== requestId) return
     discussion.value = detail
     try {
-      const rows = await communityApi(`/discussions/${id}/comments`)
-      if (request === requestId) comments.value = rows
+      const { items } = await communityApi(`/discussions/${id}/comments`)
+      if (request === requestId) comments.value = items
     } catch (failure) {
       if (request === requestId) commentsError.value = failure.message
     }

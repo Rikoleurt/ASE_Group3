@@ -26,7 +26,7 @@ async function load() {
       return
     }
     if (!response.ok) throw new Error('The shared copies could not be loaded. Please try again.')
-    COPIES.value = await response.json()
+    COPIES.value = (await response.json()).items
   } catch (failure) {
     ERROR.value = failureMessage(failure)
   } finally {

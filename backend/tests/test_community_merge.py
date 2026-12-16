@@ -19,6 +19,16 @@ def mention():
     )
 
 
+def test_mention_suggestions_page_with_cursor(client, monkeypatch):
+    search = MagicMock(return_value=MentionPage(items=[mention()], next_cursor=7))
+    monkeypatch.setattr(MentionDataController, "search_mentions", search)
+
+    first = client.get("/community/discussions/3/mentions?type=user&limit=1")
+    assert first.json()["next_cursor"] == 7
+    client.get("/community/discussions/3/mentions?type=user&limit=1&cursor=7")
+    assert [call.args[-1] for call in search.call_args_list] == [-1, 7]
+
+
 def test_votes_mentions_and_author_links_coexist(client, monkeypatch):
     target = mention()
     monkeypatch.setattr(

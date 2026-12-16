@@ -246,4 +246,4 @@ class BoxChange(BaseModel):
 
 class BoxChangePage(BaseModel):
     items: list[BoxChange]  # newest first
-    next_before: int | None  # pass as ?before= for older changes
+    next_cursor: int | None  # pass as ?cursor= for older changes

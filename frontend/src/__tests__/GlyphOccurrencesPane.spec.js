@@ -74,7 +74,7 @@ function api(overrides = {}) {
       return json({ user: { id: 1, username: 'me', email: 'm@x.io' }, csrf_token: 'csrf' })
     if (url.includes('/occurrences')) return json(page(ITEMS))
     if (url.includes('/annotations'))
-      return json({ items: [comment(9), comment(8, 2)], next_before: null })
+      return json({ items: [comment(9), comment(8, 2)], next_cursor: null })
     throw new Error(`unexpected ${url}`)
   })
 }
@@ -102,6 +102,20 @@ afterEach(() => {
 })
 
 describe('Glyph occurrences pane', () => {
+  it('loads older comments with the cursor the first page returned', async () => {
+    const fetch = api({
+      '/glyphs/AB77/annotations?cursor=8': () => json({ items: [comment(7)], next_cursor: null }),
+      '/glyphs/AB77/annotations': () => json({ items: [comment(9), comment(8)], next_cursor: 8 }),
+    })
+    await render(fetch)
+    const older = wrapper.findAll('button').find((b) => b.text() === 'Older comments')
+    await older.trigger('click')
+    await flushPromises()
+    expect(fetch.mock.calls.map(([url]) => url)).toContain('/api/glyphs/AB77/annotations?cursor=8')
+    expect(wrapper.findAll('[data-testid="glyph-comment"]')).toHaveLength(3)
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Older comments')).toBe(false)
+  })
+
   it('does nothing until a glyph is selected', async () => {
     const fetch = api()
     await render(fetch, { selection: null })
@@ -371,7 +385,7 @@ describe('Glyph occurrences pane', () => {
         new Promise((resolve) => {
           pending.first = resolve
         }),
-      '/glyphs/AB78/annotations': () => json({ items: [comment(50)], next_before: null }),
+      '/glyphs/AB78/annotations': () => json({ items: [comment(50)], next_cursor: null }),
     })
     await render(fetch)
     await wrapper.findAll('[data-testid="glyph-tab"]')[1].trigger('click')
@@ -379,7 +393,7 @@ describe('Glyph occurrences pane', () => {
     expect(wrapper.findAll('[data-testid="glyph-comment"]').map((c) => c.text())).toEqual([
       expect.stringContaining('note 50'),
     ])
-    pending.first(json({ items: [comment(1)], next_before: null }))
+    pending.first(json({ items: [comment(1)], next_cursor: null }))
     await flushPromises()
     expect(wrapper.findAll('[data-testid="glyph-comment"]').map((c) => c.text())).toEqual([
       expect.stringContaining('note 50'),
@@ -394,7 +408,7 @@ describe('Glyph occurrences pane', () => {
         new Promise((resolve) => {
           pending.first = resolve
         }),
-      '/glyphs/AB78/annotations': () => json({ items: [comment(50)], next_before: null }),
+      '/glyphs/AB78/annotations': () => json({ items: [comment(50)], next_cursor: null }),
     })
     await render(fetch)
     await wrapper.findAll('[data-testid="glyph-tab"]')[1].trigger('click')

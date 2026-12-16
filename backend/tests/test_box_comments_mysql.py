@@ -48,18 +48,19 @@ def test_comments_are_posted_listed_moderated_and_deleted_with_the_copy(monkeypa
         assert on_box.status_code == 201
         on_copy = owner.post(f"{path}/comments", json={"body": "Whole tablet is faint."}).json()
         owner.put(f"{path}/shares/{users[1]}", json={"permission": "view"})
-        listed = viewer.get(f"{path}/comments").json()
+        listed = viewer.get(f"{path}/comments").json()["items"]
         assert [(c["box_id"], c["can_delete"]) for c in listed] == [
             (box["id"], False),
             (None, False),
         ]
         assert viewer.post(f"{path}/comments", json={"body": "Me too"}).status_code == 403
         assert [
-            c["body"] for c in owner.get(f"{path}/comments", params={"box_id": box["id"]}).json()
+            c["body"]
+            for c in owner.get(f"{path}/comments", params={"box_id": box["id"]}).json()["items"]
         ] == ["Is this ku?"]
 
         assert owner.delete(f"{path}/comments/{on_copy['id']}").status_code == 204
-        assert len(owner.get(f"{path}/comments").json()) == 1
+        assert len(owner.get(f"{path}/comments").json()["items"]) == 1
         assert owner.delete(path).status_code == 204
         with controller.connection() as connection:
             cursor = connection.cursor()

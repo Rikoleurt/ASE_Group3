@@ -54,6 +54,10 @@ class Comment(BaseModel):
     can_delete: bool  # yours, or you own or manage the copy
 
 
+class CommentList(BaseModel):
+    items: list[Comment]  # oldest first
+
+
 def _comment(row: dict, user_id: int, moderator: bool) -> Comment:
     return Comment(
         id=row["id"],
@@ -68,7 +72,7 @@ def _comment(row: dict, user_id: int, moderator: bool) -> Comment:
     )
 
 
-@router.get("/box-sets/{set_id}/comments", response_model=list[Comment], responses=ERRORS)
+@router.get("/box-sets/{set_id}/comments", response_model=CommentList, responses=ERRORS)
 def list_comments(
     set_id: Identifier,
     user: CurrentUser,
@@ -76,12 +80,12 @@ def list_comments(
     comments: Comments,
     box_id: Annotated[int | None, Query(gt=0, le=2**64 - 1)] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 500,
-) -> list[Comment]:
+) -> CommentList:
     """The copy's newest comments (500 at most), oldest first; with box_id, only that box's thread."""
     record = access(controller, set_id, user)
     rows = comments.comments(set_id, box_id, limit)
     moderator = allows(record["permission"], "manage")
-    return [_comment(row, user.id, moderator) for row in rows]
+    return CommentList(items=[_comment(row, user.id, moderator) for row in rows])
 
 
 @router.post(

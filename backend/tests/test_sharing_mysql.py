@@ -44,7 +44,7 @@ def test_a_copy_is_shared_edited_by_others_and_revoked(monkeypatch):
         path = f"/box-sets/{copy['id']}"
         (box,) = copy["boxes"]
 
-        found = owner.get("/users/search", params={"q": f"share{name}"}).json()
+        found = owner.get("/users/search", params={"q": f"share{name}"}).json()["items"]
         assert [user["id"] for user in found] == users[1:]  # not yourself
         assert stranger.get(path).status_code == 404
 
@@ -65,7 +65,9 @@ def test_a_copy_is_shared_edited_by_others_and_revoked(monkeypatch):
             owner.put(f"{path}/everyone", json={"permission": "view"}).json()["everyone"] == "view"
         )
         assert stranger.get(path).json()["permission"] == "view"
-        assert [c["id"] for c in stranger.get("/users/me/shared-copies").json()] == [copy["id"]]
+        assert [c["id"] for c in stranger.get("/users/me/shared-copies").json()["items"]] == [
+            copy["id"]
+        ]
         assert (
             stranger.patch(
                 path, json={"version": 1, "changes": [{"op": "delete", "box_id": box["id"]}]}

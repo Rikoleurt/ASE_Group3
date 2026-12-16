@@ -33,7 +33,7 @@ function serve() {
       return json({ user: { id: 7, username: 'dev', email: 'd@x.co' }, csrf_token: 'csrf' })
     if (url === '/api/notifications/unread-count') return json({ unread })
     if (url.startsWith('/api/notifications?'))
-      return json({ items: [note(3), note(2), note(1, { read: true })], next_before: null, unread })
+      return json({ items: [note(3), note(2), note(1, { read: true })], next_cursor: null, unread })
     if (url === '/api/notifications/read' && options.method === 'POST') {
       const body = JSON.parse(options.body)
       unread = body.ids ? unread - body.ids.length : 0
@@ -62,6 +62,31 @@ async function render() {
 }
 
 describe('Notification bell', () => {
+  it('loads older notifications with the cursor the first page returned', async () => {
+    const fetch = serve()
+    fetch.mockImplementation((url) => {
+      if (url === '/api/users/me')
+        return json({ user: { id: 7, username: 'dev', email: 'd@x.co' }, csrf_token: 'csrf' })
+      if (url === '/api/notifications/unread-count') return json({ unread: 0 })
+      if (url.includes('cursor=2')) return json({ items: [note(1)], next_cursor: null, unread: 0 })
+      if (url.startsWith('/api/notifications?'))
+        return json({ items: [note(3), note(2)], next_cursor: 2, unread: 0 })
+      return json({ detail: 'Not found.' }, 404)
+    })
+    await render()
+    await wrapper.get('[data-testid="bell"]').trigger('click')
+    await flushPromises()
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Older')
+      .trigger('click')
+    await flushPromises()
+    expect(fetch.mock.calls.some(([url]) => /^\/api\/notifications\?.*cursor=2/.test(url))).toBe(
+      true,
+    )
+    expect(wrapper.findAll('[data-testid="notification"]')).toHaveLength(3)
+  })
+
   it('shows the unread count and lists the notifications, unread first marked', async () => {
     serve()
     await render()

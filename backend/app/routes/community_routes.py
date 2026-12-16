@@ -15,6 +15,7 @@ from backend.app.model.analysis import ApiError
 from backend.app.model.community import (
     CommunityCommentCreate,
     DiscussionComment,
+    DiscussionCommentList,
     DiscussionCreate,
     DiscussionDetail,
     DiscussionFilter,
@@ -134,12 +135,12 @@ def image(discussion_id: DiscussionId, controller: Controller):
     )
 
 
-@router.get("/discussions/{discussion_id}/comments", response_model=list[DiscussionComment])
+@router.get("/discussions/{discussion_id}/comments", response_model=DiscussionCommentList)
 def comments(discussion_id: DiscussionId, controller: Controller):
     result = controller.list_comments(discussion_id)
     if result is None:
         raise HTTPException(404, "Discussion not found.")
-    return result
+    return DiscussionCommentList(items=result)
 
 
 @router.post(
@@ -187,8 +188,9 @@ def mention_suggestions(
     kind: Annotated[Literal["user", "symbol"], Query(alias="type")] = "symbol",
     q: Annotated[str, Query(max_length=255)] = "",
     limit: Annotated[int, Query(ge=1, le=20)] = 10,
-    after: Annotated[int, Query(ge=-1, le=2**64 - 1)] = -1,
+    cursor: Annotated[int | None, Query(ge=0, le=2**64 - 1)] = None,
 ):
+    after = -1 if cursor is None else cursor
     result = controller.search_mentions(discussion_id, kind, q, limit, after)
     if result is None:
         raise HTTPException(404, "Discussion not found.")

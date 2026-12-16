@@ -106,7 +106,9 @@ def creating(monkeypatch, read):
 
 def test_catalogue_lists_every_unicode_sign_with_its_glyph():
     with TestClient(app) as client:
-        signs = {sign["sign"]: sign for sign in client.get("/corrections/catalogue").json()}
+        signs = {
+            sign["sign"]: sign for sign in client.get("/corrections/catalogue").json()["items"]
+        }
     assert signs["AB81"]["glyph"] == "\U00010642"
     # Spelled as in the training data, even without the classifier's own list.
     assert signs["AB01"]["glyph"] == "\U00010600" and "AB1" not in signs
@@ -226,6 +228,16 @@ def test_the_session_tells_the_frontend_who_reviews(owner, monkeypatch):
     assert owner.get("/users/me").json()["reviewer"] is True
 
 
+def test_owner_lists_their_corrections_of_an_analysis(owner, monkeypatch):
+    listed = MagicMock(return_value=[saved()])
+    monkeypatch.setattr(
+        CorrectionDataController, "list_for_analysis", lambda self, *args: listed(*args)
+    )
+
+    assert [c["id"] for c in owner.get("/analysis/12/corrections").json()["items"]] == [9]
+    listed.assert_called_once_with(7, 12)
+
+
 def test_review_is_for_listed_reviewers_only(owner, monkeypatch):
     monkeypatch.setenv("SIGN_REVIEWERS", "reviewer")
     review = MagicMock()
@@ -245,8 +257,8 @@ def test_reviewer_sees_the_queue_and_approves(reviewer, monkeypatch):
     review = MagicMock(return_value=saved(status="approved"))
     monkeypatch.setattr(CorrectionDataController, "review", lambda self, *args: review(*args))
 
-    assert [item["id"] for item in reviewer.get("/corrections").json()] == [9]
-    assert reviewer.get("/corrections?status=approved").json() == []
+    assert [item["id"] for item in reviewer.get("/corrections").json()["items"]] == [9]
+    assert reviewer.get("/corrections?status=approved").json()["items"] == []
     response = reviewer.post("/corrections/9/review", json={"decision": "approved"})
     assert response.status_code == 200
     assert response.json()["status"] == "approved"

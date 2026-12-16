@@ -51,7 +51,7 @@ function stubServer(routes) {
   const fetch = vi.fn((url, options = {}) => {
     const key = `${options.method ?? 'GET'} ${url}`
     if (url === '/api/users/me') return json(SESSION)
-    if (url === '/api/corrections/catalogue') return json(CATALOGUE)
+    if (url === '/api/corrections/catalogue') return json({ items: CATALOGUE })
     return routes[key] ? routes[key](options) : json({ detail: `unexpected ${key}` }, 500)
   })
   vi.stubGlobal('fetch', fetch)
@@ -79,7 +79,7 @@ const groups = () => wrapper.findAll('[data-testid="review-group"]')
 
 describe('Review page', () => {
   it('groups corrections by sign and points out disagreement', async () => {
-    stubServer({ 'GET /api/corrections?status=pending&limit=200': () => json(QUEUE) })
+    stubServer({ 'GET /api/corrections?status=pending&limit=200': () => json({ items: QUEUE }) })
     await render()
 
     expect(groups()).toHaveLength(2)
@@ -97,7 +97,7 @@ describe('Review page', () => {
 
   it('approves one correction with the CSRF token and takes it off the queue', async () => {
     const fetch = stubServer({
-      'GET /api/corrections?status=pending&limit=200': () => json(QUEUE),
+      'GET /api/corrections?status=pending&limit=200': () => json({ items: QUEUE }),
       'POST /api/corrections/1/review': () => json(correction(1, { status: 'approved' })),
     })
     await render()
@@ -116,7 +116,7 @@ describe('Review page', () => {
 
   it('shows why a decision was refused, next to that correction', async () => {
     stubServer({
-      'GET /api/corrections?status=pending&limit=200': () => json(QUEUE),
+      'GET /api/corrections?status=pending&limit=200': () => json({ items: QUEUE }),
       'POST /api/corrections/3/review': () =>
         json({ detail: 'You cannot review your own correction.' }, 403),
     })
@@ -133,9 +133,9 @@ describe('Review page', () => {
 
   it('lists decided corrections without buttons', async () => {
     stubServer({
-      'GET /api/corrections?status=pending&limit=200': () => json([]),
+      'GET /api/corrections?status=pending&limit=200': () => json({ items: [] }),
       'GET /api/corrections?status=approved&limit=200': () =>
-        json([correction(1, { status: 'approved' })]),
+        json({ items: [correction(1, { status: 'approved' })] }),
     })
     await render()
     expect(wrapper.text()).toContain('Nothing here.')
@@ -152,7 +152,7 @@ describe('Review page', () => {
   it('downloads the approved corrections as JSON', async () => {
     const exported = [{ analysis_id: 12, filename: 'tablet.png', width: 10, height: 10, signs: [] }]
     stubServer({
-      'GET /api/corrections?status=pending&limit=200': () => json([]),
+      'GET /api/corrections?status=pending&limit=200': () => json({ items: [] }),
       'GET /api/corrections/export': () => json(exported),
     })
     URL.createObjectURL = vi.fn(() => 'blob:export')

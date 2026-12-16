@@ -86,7 +86,7 @@ def test_public_discussion_keeps_private_analyses_and_comments_private(monkeypat
             assert "crop" not in detail["result"]["signs"][0]
             assert "PRIVATE_NOTE" not in str(detail)
             assert visitor.get(path + "/image").content == png()
-            assert visitor.get(path + "/comments").json() == []
+            assert visitor.get(path + "/comments").json()["items"] == []
             assert other.get(private_url).status_code == 404
             assert other.get(private_url + "/comments").status_code == 404
             assert owner.get(private_url).json()["discussion_id"] == discussion_id
@@ -100,7 +100,7 @@ def test_public_discussion_keeps_private_analyses_and_comments_private(monkeypat
             for client, text in ((other, "First public comment"), (owner, "Second public comment")):
                 response = client.post(path + "/comments", json={"body": text, "author_id": 999})
                 assert response.status_code == 201
-            comments = visitor.get(path + "/comments").json()
+            comments = visitor.get(path + "/comments").json()["items"]
             assert [c["body"] for c in comments] == [
                 "First public comment",
                 "Second public comment",
@@ -136,7 +136,7 @@ def test_public_discussion_keeps_private_analyses_and_comments_private(monkeypat
             )
             assert shared.status_code == 201
             second_id = shared.json()["id"]
-            assert visitor.get(f"/community/discussions/{second_id}/comments").json() == []
+            assert visitor.get(f"/community/discussions/{second_id}/comments").json()["items"] == []
             page = visitor.get("/community/discussions?limit=1").json()
             assert page["next_cursor"]
             following = visitor.get(
@@ -156,8 +156,8 @@ def test_public_discussion_keeps_private_analyses_and_comments_private(monkeypat
                         ):
                             cursor.execute(statement)
                     cursor.close()
-            assert len(visitor.get(path + "/comments").json()) == 2
-            assert owner.get(private_url + "/comments").json()[0]["body"] == "PRIVATE_NOTE"
+            assert len(visitor.get(path + "/comments").json()["items"]) == 2
+            assert owner.get(private_url + "/comments").json()["items"][0]["body"] == "PRIVATE_NOTE"
     finally:
         with controller.connection() as connection:
             cursor = connection.cursor()

@@ -28,13 +28,13 @@ async function load(more = false) {
   try {
     const query = new URLSearchParams({
       limit: '20',
-      ...(more && NEXT.value ? { before: String(NEXT.value) } : {}),
+      ...(more && NEXT.value ? { cursor: String(NEXT.value) } : {}),
     })
     const response = await fetch(`/api/notifications?${query}`)
     if (!response.ok) throw new Error('Notifications could not be loaded.')
     const page = await response.json()
     ITEMS.value = more ? [...ITEMS.value, ...page.items] : page.items
-    NEXT.value = page.next_before
+    NEXT.value = page.next_cursor
     UNREAD.value = page.unread
   } catch (failure) {
     ERROR.value = failureMessage(failure, "Couldn't reach the server.")

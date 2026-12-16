@@ -75,7 +75,7 @@ describe('Analysis page', () => {
   it('opens the correction form for a clicked sign, with the sign catalogue', async () => {
     const fetch = await upload({ ok: true, json: async () => ({ ...analysis, analysis_id: 12, trained: true }) })
     fetch.mockImplementation((url) => Promise.resolve(url === '/api/corrections/catalogue'
-      ? { ok: true, json: async () => [{ sign: 'AB81', name: 'AB81 (ku)', glyph: null, reading: 'ku', preview_url: '/glyphs/AB81/preview.png' }] }
+      ? { ok: true, json: async () => ({ items: [{ sign: 'AB81', name: 'AB81 (ku)', glyph: null, reading: 'ku', preview_url: '/glyphs/AB81/preview.png' }] }) }
       : url.startsWith('/api/glyphs/') ? NO_OCCURRENCES
         : { ok: true, json: async () => ({ user: { id: 1 }, csrf_token: 'csrf' }) }))
     expect(wrapper.find('[data-testid="sign-correction"]').exists()).toBe(false)
@@ -114,7 +114,7 @@ describe('Analysis page', () => {
       calls.push([url, options])
       if (url === '/api/users/me') return Promise.resolve({ ok: true, json: async () => ({ user: { id: 1 }, csrf_token: 'csrf' }) })
       if (url.includes('/occurrences/search')) return Promise.resolve({ ok: true, json: async () => ({ sign: 'AB59', total: 0, limit: 30, offset: 0, ranked_by: 'glyph', items: [], credit: null }) })
-      if (url.includes('/annotations')) return Promise.resolve({ ok: true, json: async () => ({ items: [], next_before: null }) })
+      if (url.includes('/annotations')) return Promise.resolve({ ok: true, json: async () => ({ items: [], next_cursor: null }) })
       return Promise.resolve({ ok: true, json: async () => withCrop })
     })
     vi.stubGlobal('fetch', fetch)

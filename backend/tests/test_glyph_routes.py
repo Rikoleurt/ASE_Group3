@@ -308,7 +308,7 @@ def test_list_comments_with_targets_and_paging(client, connection):
     response = client.get("/glyphs/AB77/annotations", params={"limit": 1})
     assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
     body = response.json()
-    assert [a["id"] for a in body["items"]] == [9] and body["next_before"] == 9
+    assert [a["id"] for a in body["items"]] == [9] and body["next_cursor"] == 9
     assert body["items"][0]["created_at"].startswith("2026-11-01T12:00:00")
     assert body["items"][0]["targets"] == targets(("HT-1", 1), ("HT-2", 1))
     assert cursor.execute.call_args_list[0].args[1] == ("AB77", 2)

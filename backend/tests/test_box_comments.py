@@ -42,9 +42,10 @@ def test_box_and_copy_threads(fake, monkeypatch):
         }
         assert on_box.json()["author"] == {"id": OWNER, "username": "owner"}
         owner.post("/box-sets/1/comments", json={"body": "Line 3 is worn."})
-        assert [c["box_id"] for c in owner.get("/box-sets/1/comments").json()] == [2, None]
+        assert [c["box_id"] for c in owner.get("/box-sets/1/comments").json()["items"]] == [2, None]
         assert [
-            c["body"] for c in owner.get("/box-sets/1/comments", params={"box_id": 2}).json()
+            c["body"]
+            for c in owner.get("/box-sets/1/comments", params={"box_id": 2}).json()["items"]
         ] == ["This is ro, not ra."]
 
 
@@ -72,7 +73,10 @@ def test_authors_delete_their_own_and_managers_moderate(fake, monkeypatch):
     fake.add_comment(1, 1, OWNER, "Owner's note")
     with client_for(fake, monkeypatch, "comment") as commenter:
         mine = commenter.post("/box-sets/1/comments", json={"box_id": 1, "body": "Mine"}).json()
-        listed = {c["body"]: c["can_delete"] for c in commenter.get("/box-sets/1/comments").json()}
+        listed = {
+            c["body"]: c["can_delete"]
+            for c in commenter.get("/box-sets/1/comments").json()["items"]
+        }
         assert listed == {"Owner's note": False, "Mine": True}
         refused = commenter.delete("/box-sets/1/comments/1")
         assert (refused.status_code, refused.json()["detail"]) == (
@@ -84,7 +88,7 @@ def test_authors_delete_their_own_and_managers_moderate(fake, monkeypatch):
     fake.add_comment(1, None, OTHER, "Someone's note")
     fake.share_rows[(1, OTHER)] = "manage"
     with login(monkeypatch, OTHER) as manager:
-        assert all(c["can_delete"] for c in manager.get("/box-sets/1/comments").json())
+        assert all(c["can_delete"] for c in manager.get("/box-sets/1/comments").json()["items"])
         assert manager.delete("/box-sets/1/comments/1").status_code == 204
 
 

@@ -143,7 +143,7 @@ describe('Discussion links', () => {
       'fetch',
       vi.fn(async (url) =>
         url.endsWith('/comments')
-          ? { ok: true, status: 200, json: async () => [] }
+          ? { ok: true, status: 200, json: async () => ({ items: [] }) }
           : url === '/api/users/me'
             ? { ok: true, status: 200, json: async () => session }
             : {

@@ -137,7 +137,7 @@ Releasing editions, voting on them and the community edition are described in [e
 | `GET /analysis/{id}/box-set`, `GET /tablets/{slug}/box-set` | your copy of that analysis or tablet, or 404 |
 | `GET /box-sets/{id}` | the copy, with its boxes and the reading worked out from them |
 | `PATCH /box-sets/{id}` `{version, changes}` | one save, all or nothing (see below) |
-| `GET /box-sets/{id}/changes?limit=&before=` | the change log, newest first, paged backwards |
+| `GET /box-sets/{id}/changes?limit=&cursor=` | the change log, newest first, paged backwards (`next_cursor`) |
 | `POST /box-sets/{id}/changes/{change}/revert` `{version}` | undoes one change |
 | `GET /box-sets/{id}/image` | the image the boxes are drawn on, never cached |
 | `DELETE /box-sets/{id}` | throws the copy and its log away; the analysis stays |

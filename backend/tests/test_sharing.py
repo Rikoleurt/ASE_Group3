@@ -236,9 +236,9 @@ def test_a_manager_cannot_change_their_own_access_but_anyone_can_leave(fake, mon
 
 def test_shared_with_me_lists_shares_and_everyone_copies(fake, monkeypatch):
     with login(monkeypatch, OTHER) as other:
-        assert other.get("/users/me/shared-copies").json() == []
+        assert other.get("/users/me/shared-copies").json()["items"] == []
         fake.share_rows[(1, OTHER)] = "comment"
-        (copy,) = other.get("/users/me/shared-copies").json()
+        (copy,) = other.get("/users/me/shared-copies").json()["items"]
         assert {
             k: copy[k]
             for k in ("id", "owner", "kind", "title", "permission", "shared_with_everyone")
@@ -251,10 +251,10 @@ def test_shared_with_me_lists_shares_and_everyone_copies(fake, monkeypatch):
             "shared_with_everyone": False,
         }
         fake.sets[1]["everyone"] = "edit"
-        assert other.get("/users/me/shared-copies").json()[0]["permission"] == "edit"
+        assert other.get("/users/me/shared-copies").json()["items"][0]["permission"] == "edit"
     with login(monkeypatch, OWNER) as owner:
         assert (
-            owner.get("/users/me/shared-copies").json() == []
+            owner.get("/users/me/shared-copies").json()["items"] == []
         )  # your own copies are not "shared with you"
 
 
@@ -269,7 +269,7 @@ def users():
 
 def test_user_search_finds_usernames_only(monkeypatch, users):
     with login(monkeypatch, OWNER) as client:
-        assert client.get("/users/search", params={"q": " an "}).json() == [
+        assert client.get("/users/search", params={"q": " an "}).json()["items"] == [
             {"id": 9, "username": "anouk"}
         ]
         assert (

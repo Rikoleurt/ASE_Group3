@@ -60,7 +60,7 @@ it('allows an anonymous visitor to open a shared tablet and read its thread', as
         url.includes('?')
           ? { items: [summary], next_cursor: null }
           : url.endsWith('/comments')
-            ? [comment]
+            ? { items: [comment] }
             : detail,
       ),
     ),
@@ -116,7 +116,7 @@ it('keeps the draft on failure and posts a comment with session CSRF', async () 
       return fail
         ? { ok: false, status: 503, json: async () => ({ detail: 'Please retry' }) }
         : ok({ ...comment, body: 'My reading' }, 201)
-    return ok(url.endsWith('/comments') ? [] : detail)
+    return ok(url.endsWith('/comments') ? { items: [] } : detail)
   })
   vi.stubGlobal('fetch', fetch)
   await render('/community/3')
@@ -180,7 +180,7 @@ it('redirects an expired session to login when posting', async () => {
     vi.fn(async (url) =>
       url === '/api/users/me'
         ? { ok: false, status: 401 }
-        : ok(url.endsWith('/comments') ? [] : detail),
+        : ok(url.endsWith('/comments') ? { items: [] } : detail),
     ),
   )
   const router = await render('/community/3')
@@ -197,7 +197,7 @@ it('does not leak a previous discussion when navigating to a missing one', async
     vi.fn(async (url) =>
       url.includes('/999')
         ? { ok: false, status: 404, json: async () => ({ detail: 'Discussion not found.' }) }
-        : ok(url.endsWith('/comments') ? [comment] : detail),
+        : ok(url.endsWith('/comments') ? { items: [comment] } : detail),
     ),
   )
   const router = await render('/community/3')
@@ -282,7 +282,7 @@ it.each([{}, { result: null }])(
     }
     const symbolComment = { ...comment, discussion_id: child.id }
     const fetch = vi.fn(async (url) =>
-      ok(url.endsWith('/comments') ? [symbolComment] : symbolDetail),
+      ok(url.endsWith('/comments') ? { items: [symbolComment] } : symbolDetail),
     )
     vi.stubGlobal('fetch', fetch)
     await render('/community/4')
@@ -314,7 +314,7 @@ it('shows symbol discussions beneath their tablet and in the community feed', as
         url.includes('?')
           ? { items: [child], next_cursor: null }
           : url.endsWith('/comments')
-            ? []
+            ? { items: [] }
             : {
                 ...detail,
                 tablet_filename: 'HT13.png',
@@ -360,7 +360,7 @@ it('opens and publishes a symbol discussion directly from the owner’s shared t
   const fetch = vi.fn(async (url, options) => {
     if (url === '/api/users/me') return ok(session)
     if (options?.method === 'POST') return ok(child, 201)
-    if (url.endsWith('/comments')) return ok([])
+    if (url.endsWith('/comments')) return ok({ items: [] })
     if (url.endsWith('/4'))
       return ok({
         ...child,
@@ -407,7 +407,7 @@ it.each([null, { ...session, user: { ...session.user, id: 8 } }])(
     if (viewer) acceptSession(viewer)
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url) => ok(url.endsWith('/comments') ? [] : detail)),
+      vi.fn(async (url) => ok(url.endsWith('/comments') ? { items: [] } : detail)),
     )
     await render('/community/3')
     await wrapper.findAll('[data-testid="sign-box"]')[0].trigger('mouseenter')
@@ -493,7 +493,7 @@ it('allows voting while composing a comment with a mention', async () => {
     if (url === '/api/users/me') return ok(session)
     if (url.endsWith('/vote'))
       return ok(options?.method === 'PUT' ? { score: 3, my_vote: 1 } : { score: 2, my_vote: 0 })
-    if (url.endsWith('/comments')) return ok(options?.method === 'POST' ? posted : [])
+    if (url.endsWith('/comments')) return ok(options?.method === 'POST' ? posted : { items: [] })
     return ok({ ...detail, score: 2 })
   })
   vi.stubGlobal('fetch', fetch)

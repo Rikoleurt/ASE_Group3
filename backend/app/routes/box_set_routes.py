@@ -203,11 +203,11 @@ def box_set_changes(
     controller: Controller,
     edits: Edits,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
-    before: Annotated[int | None, Query(gt=0, le=2**64 - 1)] = None,
+    cursor: Annotated[int | None, Query(gt=0, le=2**64 - 1)] = None,
 ) -> BoxChangePage:
     """Every change to the copy, newest first."""
     access(controller, set_id, user)
-    rows = edits.changes(set_id, limit, before)
+    rows = edits.changes(set_id, limit, cursor)
     items = [
         BoxChange(
             id=row["id"],
@@ -223,7 +223,7 @@ def box_set_changes(
         )
         for row in rows[:limit]
     ]
-    return BoxChangePage(items=items, next_before=items[-1].id if len(rows) > limit else None)
+    return BoxChangePage(items=items, next_cursor=items[-1].id if len(rows) > limit else None)
 
 
 @router.post(

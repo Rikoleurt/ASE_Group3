@@ -184,6 +184,9 @@ UPDATE_API_CONTRACT=1 uv run --project backend --no-sync python -m pytest backen
 The diff of that file shows reviewers exactly what changed in the API, and the
 frontend contract tests then check that the frontend still matches it.
 
+New endpoints follow the [API conventions](docs/api.md): lists in `items`, offset or
+cursor paging, and errors with a `detail`.
+
 ## Which jobs run
 
 On a pull request, each job runs only when its area changed:

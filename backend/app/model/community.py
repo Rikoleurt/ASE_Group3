@@ -78,3 +78,7 @@ class DiscussionComment(BaseModel):
     created_at: datetime
     body: str
     mentions: list[ResolvedMention] = Field(default_factory=list)
+
+
+class DiscussionCommentList(BaseModel):
+    items: list[DiscussionComment]  # oldest first, the whole thread

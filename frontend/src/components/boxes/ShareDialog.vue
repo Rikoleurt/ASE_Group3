@@ -141,7 +141,7 @@ watch(QUERY, (value) => {
     )
     if (mine !== searchId || !response?.ok) return
     const shared = new Set((SHARING.value?.shares ?? []).map((item) => item.user.id))
-    MATCHES.value = (await response.json()).filter((user) => !shared.has(user.id))
+    MATCHES.value = (await response.json()).items.filter((user) => !shared.has(user.id))
     SEARCHED.value = query
   }, 250)
 })

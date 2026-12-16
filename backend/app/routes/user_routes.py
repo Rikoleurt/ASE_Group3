@@ -8,7 +8,7 @@ from backend.app.auth import (CurrentUser, AuthenticatedWrite, COOKIE_NAME, SESS
                               cookie_secure, csrf_token, is_admin, is_reviewer, token_hash, require_ajax)
 from backend.app.model.user import SessionUser
 from backend.app.rate_limit import FAILED_LOGINS
-from backend.app.model.analysis import AnalysisHistoryDetail, AnalysisHistoryPage, ApiError, AnalysisComment, CommentCreate
+from backend.app.model.analysis import AnalysisHistoryDetail, AnalysisHistoryPage, ApiError, AnalysisComment, AnalysisCommentList, CommentCreate
 from backend.app.data_controller.analysis_data_controller import AnalysisDataController
 
 from backend.app.data_controller.user_data_controller import DuplicateUserError, UserDataController
@@ -182,13 +182,13 @@ def get_username(user_id: Annotated[int, Path(gt=0)], user: CurrentUser, user_da
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
     return UserUsername(username=username)
 
-@router.get("/me/analyses/{analysis_id}/comments", response_model=list[AnalysisComment],
+@router.get("/me/analyses/{analysis_id}/comments", response_model=AnalysisCommentList,
             responses={401: {"model": ApiError}, 404: {"model": ApiError}, 503: {"model": ApiError}})
 def list_comments(analysis_id: Annotated[int, Path(gt=0, le=2**64 - 1)], user: CurrentUser, controller: HistoryController):
     result = controller.list_comments(user.id, analysis_id)
     if result is None:
         raise HTTPException(404, "Analysis not found.")
-    return result
+    return AnalysisCommentList(items=result)
 
 
 @router.post("/me/analyses/{analysis_id}/comments", response_model=AnalysisComment, status_code=201,

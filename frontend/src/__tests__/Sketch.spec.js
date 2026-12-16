@@ -84,7 +84,7 @@ afterEach(() => {
 
 function serve(sketch = () => json(CANDIDATES)) {
   const fetch = vi.fn((url, options = {}) => {
-    if (url === '/api/corrections/catalogue') return json(CATALOGUE)
+    if (url === '/api/corrections/catalogue') return json({ items: CATALOGUE })
     if (url === '/api/glyphs/sketch' && options.method === 'POST') return sketch(options)
     if (url.startsWith('/api/glyphs/AB81/occurrences')) {
       return json({

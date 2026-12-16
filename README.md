@@ -224,7 +224,7 @@ by Docker during initialization.
 |---|---|
 | http://localhost:5173 | Web application |
 | http://localhost:5173/tablet-demo | HT13 predictions and tablet reading |
-| http://127.0.0.1:8000/docs | API documentation |
+| http://127.0.0.1:8000/docs | API documentation (its conventions: [docs/api.md](docs/api.md)) |
 | http://127.0.0.1:8000/health | Backend health check |
 
 To run the services separately, use `npm run dev:backend` and

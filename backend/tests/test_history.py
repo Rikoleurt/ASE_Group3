@@ -13,7 +13,7 @@ from backend.app.data_controller.analysis_data_controller import AnalysisDataCon
 from backend.app.services import analysis as reader
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.main import app
-from backend.app.model.analysis import AnalysisMetadata, AnalysisResult, DetectedSign
+from backend.app.model.analysis import AnalysisComment, AnalysisMetadata, AnalysisResult, DetectedSign
 from backend.app.model.user import UserPublic
 
 
@@ -108,6 +108,15 @@ def test_history_is_scoped_and_missing_or_foreign_analysis_is_404(client, monkey
     assert client.get("/users/me/analyses/999").status_code == 404
     get.assert_called_once_with(7, 999)
 
+
+
+def test_comments_on_an_analysis_come_as_a_list_of_items(client, monkeypatch):
+    note = AnalysisComment(id=1, analysis_id=5, author_id=7, created_at=datetime.now(timezone.utc), body="faint")
+    listed = MagicMock(side_effect=[[note], None])
+    monkeypatch.setattr(AnalysisDataController, "list_comments", lambda self, *args: listed(*args))
+    assert [c["body"] for c in client.get("/users/me/analyses/5/comments").json()["items"]] == ["faint"]
+    assert client.get("/users/me/analyses/6/comments").status_code == 404
+    assert [call.args for call in listed.call_args_list] == [(7, 5), (7, 6)]
 
 def test_history_pagination_and_cursor_validation(client, monkeypatch):
     rows = [AnalysisMetadata(id=i, created_at=datetime(2026, 11, 10, tzinfo=timezone.utc), filename=f"{i}.png", format="PNG", size_bytes=80) for i in (3, 2, 1)]

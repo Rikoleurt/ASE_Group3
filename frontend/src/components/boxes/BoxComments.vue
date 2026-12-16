@@ -57,7 +57,7 @@ async function load() {
   try {
     const response = await sessionFetch(`/api/box-sets/${props.setId}/comments`)
     if (!response.ok) throw new Error('The comments could not be loaded.')
-    COMMENTS.value = await response.json()
+    COMMENTS.value = (await response.json()).items
   } catch (error) {
     ERROR.value = failureMessage(error)
   } finally {

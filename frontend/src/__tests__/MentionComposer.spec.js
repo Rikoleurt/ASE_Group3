@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import MentionComposer from '../components/mentions/MentionComposer.vue'
 
 let wrapper
-const ok = (items) => ({ ok: true, json: async () => ({ items, next_after: null }) })
+const ok = (items) => ({ ok: true, json: async () => ({ items, next_cursor: null }) })
 const symbol = {
   key: 'symbol:12:0',
   kind: 'symbol',
@@ -71,3 +71,20 @@ it.each([{ users: [user] }, { users: [] }])(
     expect(wrapper.find('[aria-label="Mention results"]').exists()).toBe(false)
   },
 )
+
+it('asks for more suggestions with the cursor the first page returned, even 0', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ items: [symbol], next_cursor: 0 }) })
+    .mockResolvedValueOnce(ok([{ ...symbol, key: 'symbol:12:1', sign_id: 1 }]))
+  vi.stubGlobal('fetch', fetch)
+  wrapper = mount(MentionComposer, { props: { discussionId: 4 } })
+  await wrapper.get('textarea').setValue('@')
+  await vi.advanceTimersByTimeAsync(0)
+  await flushPromises()
+  await button('More suggestions').trigger('click')
+  await flushPromises()
+  expect(new URL(fetch.mock.calls[1][0], 'http://x').searchParams.get('cursor')).toBe('0')
+  expect(wrapper.findAll('[role="option"]')).toHaveLength(2)
+})

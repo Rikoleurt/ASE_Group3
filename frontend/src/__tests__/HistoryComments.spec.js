@@ -44,7 +44,7 @@ function stubServer(routes) {
   const fetch = vi.fn((url, options = {}) => {
     const key = `${options.method ?? 'GET'} ${url}`
     if (url === '/api/users/me') return json(SESSION)
-    if (url === '/api/corrections/catalogue') return json([])
+    if (url === '/api/corrections/catalogue') return json({ items: [] })
     return routes[key] ? routes[key](options) : json({ detail: `unexpected ${key}` }, 500)
   })
   vi.stubGlobal('fetch', fetch)
@@ -59,7 +59,7 @@ describe('History panel', () => {
 
   it('groups changes by save and says what each did', async () => {
     stubServer({
-      'GET /api/box-sets/5/changes?limit=50': () => json({ items: CHANGES, next_before: null }),
+      'GET /api/box-sets/5/changes?limit=50': () => json({ items: CHANGES, next_cursor: null }),
     })
     await render()
     const saves = wrapper.findAll('[data-testid="history-save"]')
@@ -78,7 +78,7 @@ describe('History panel', () => {
 
   it('filters by person and by the selected box', async () => {
     stubServer({
-      'GET /api/box-sets/5/changes?limit=50': () => json({ items: CHANGES, next_before: null }),
+      'GET /api/box-sets/5/changes?limit=50': () => json({ items: CHANGES, next_cursor: null }),
     })
     await render({ selectedBoxId: 2 })
     await wrapper.get('[data-testid="history-author"]').setValue('8')
@@ -92,7 +92,7 @@ describe('History panel', () => {
 
   it('selects a change and undoes it with the current version', async () => {
     const fetch = stubServer({
-      'GET /api/box-sets/5/changes?limit=50': () => json({ items: CHANGES, next_before: null }),
+      'GET /api/box-sets/5/changes?limit=50': () => json({ items: CHANGES, next_cursor: null }),
       'POST /api/box-sets/5/changes/1/revert': () => json({ id: 5, version: 4 }),
     })
     await render()
@@ -107,7 +107,7 @@ describe('History panel', () => {
 
   it('shows why an undo was refused, and blocks undo while edits are unsaved', async () => {
     stubServer({
-      'GET /api/box-sets/5/changes?limit=50': () => json({ items: CHANGES, next_before: null }),
+      'GET /api/box-sets/5/changes?limit=50': () => json({ items: CHANGES, next_cursor: null }),
       'POST /api/box-sets/5/changes/1/revert': () =>
         json({ detail: 'This box was changed again later. Undo the later change first.' }, 422),
     })
@@ -127,9 +127,9 @@ describe('History panel', () => {
   it('offers no undo to people who cannot edit, and loads older changes', async () => {
     stubServer({
       'GET /api/box-sets/5/changes?limit=50': () =>
-        json({ items: CHANGES.slice(0, 2), next_before: 3 }),
-      'GET /api/box-sets/5/changes?limit=50&before=3': () =>
-        json({ items: CHANGES.slice(2), next_before: null }),
+        json({ items: CHANGES.slice(0, 2), next_cursor: 3 }),
+      'GET /api/box-sets/5/changes?limit=50&cursor=3': () =>
+        json({ items: CHANGES.slice(2), next_cursor: null }),
     })
     await render({ canRevert: false })
     expect(wrapper.find('[data-testid="history-undo"]').exists()).toBe(false)
@@ -170,7 +170,7 @@ describe('Comments', () => {
   }
 
   it('shows the box thread, or the copy thread when no box is selected', async () => {
-    stubServer({ 'GET /api/box-sets/5/comments': () => json(COMMENTS) })
+    stubServer({ 'GET /api/box-sets/5/comments': () => json({ items: COMMENTS }) })
     await render()
     expect(wrapper.get('h2').text()).toBe('Comments on AB81 (ku)')
     expect(wrapper.findAll('[data-testid="comment"]').map((c) => c.text())).toEqual([
@@ -185,7 +185,7 @@ describe('Comments', () => {
 
   it('posts a comment on the selected box', async () => {
     const fetch = stubServer({
-      'GET /api/box-sets/5/comments': () => json(COMMENTS),
+      'GET /api/box-sets/5/comments': () => json({ items: COMMENTS }),
       'POST /api/box-sets/5/comments': (options) =>
         json(
           {
@@ -212,7 +212,7 @@ describe('Comments', () => {
 
   it('deletes your own comment after asking', async () => {
     stubServer({
-      'GET /api/box-sets/5/comments': () => json(COMMENTS),
+      'GET /api/box-sets/5/comments': () => json({ items: COMMENTS }),
       'DELETE /api/box-sets/5/comments/2': () =>
         Promise.resolve({ ok: true, status: 204, json: async () => null }),
     })
@@ -224,7 +224,7 @@ describe('Comments', () => {
   })
 
   it('is read only without comment access, and waits for new boxes to be saved', async () => {
-    stubServer({ 'GET /api/box-sets/5/comments': () => json(COMMENTS) })
+    stubServer({ 'GET /api/box-sets/5/comments': () => json({ items: COMMENTS }) })
     await render({ canComment: false })
     expect(wrapper.find('textarea').exists()).toBe(false)
     expect(wrapper.text()).toContain('You can read comments on this copy but not write them.')
@@ -270,9 +270,9 @@ describe('History in the editor', () => {
   it('outlines where a moved box was, and takes the copy an undo returns', async () => {
     stubServer({
       'GET /api/box-sets/5': () => json(copy(3, [box(1, 0.2, 'AB81')])),
-      'GET /api/box-sets/5/comments': () => json([]),
-      'GET /api/box-sets/5/changes?limit=50': () => json({ items: CHANGES, next_before: null }),
-      'GET /api/box-sets/5/changes?limit=50&before=0': () => json({ items: [], next_before: null }),
+      'GET /api/box-sets/5/comments': () => json({ items: [] }),
+      'GET /api/box-sets/5/changes?limit=50': () => json({ items: CHANGES, next_cursor: null }),
+      'GET /api/box-sets/5/changes?limit=50&cursor=0': () => json({ items: [], next_cursor: null }),
       'POST /api/box-sets/5/changes/1/revert': () => json(copy(4, [box(1, 0.1, 'AB81')])),
     })
     const router = createRouter({
