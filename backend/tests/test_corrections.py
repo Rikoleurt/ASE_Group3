@@ -207,13 +207,16 @@ def test_other_users_analyses_and_unknown_signs_are_not_found(owner, create, pat
     create.assert_not_called()
 
 
-def test_database_failure_is_a_clear_503(owner, monkeypatch):
+def test_database_failure_is_a_clear_503(owner, monkeypatch, caplog):
+    # Routes do not catch database errors: the app's one handler (main.py) answers and logs them.
     monkeypatch.setattr(
         CorrectionDataController, "detected_sign", MagicMock(side_effect=DatabaseError("down"))
     )
     response = owner.post("/analysis/12/corrections", json={"sign_id": 3, "uncertain": True})
     assert response.status_code == 503
-    assert response.json()["detail"] == "Corrections cannot be saved right now. Please try again."
+    assert response.json()["detail"] == "Storage is unavailable. Please try again."
+    assert response.headers["cache-control"] == "no-store"
+    assert "Database error on POST /analysis/12/corrections" in caplog.text
 
 
 def test_the_session_tells_the_frontend_who_reviews(owner, monkeypatch):

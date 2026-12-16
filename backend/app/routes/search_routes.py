@@ -3,7 +3,6 @@
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from mysql.connector import Error as DatabaseError
 from pydantic import BaseModel
 
 from backend.app import corpus_search, glyph_index
@@ -103,8 +102,6 @@ def search_sequence(
             items = _group(corpus_search.search(lines, query, across_words), release_ids)
     except glyph_index.CorpusMissing as error:
         raise HTTPException(503, str(error)) from error
-    except DatabaseError as error:
-        raise HTTPException(503, "Editions are unavailable. Please try again.") from error
     return SequenceResults(
         query=q,
         source=source,

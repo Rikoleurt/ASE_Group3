@@ -10,7 +10,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 from fastapi.responses import FileResponse, JSONResponse
-from mysql.connector import Error as DatabaseError
 
 from backend.app import corpus, glyph_index, tablet_demo
 from backend.app.routes.community_routes import tablet_response
@@ -49,7 +48,6 @@ from backend.app.sharing import REFUSALS, allows, level_of
 router = APIRouter(tags=["box sets"])
 Identifier = Annotated[int, Path(gt=0, le=2**64 - 1)]
 ERRORS = {code: {"model": ApiError} for code in (401, 403, 404, 503)}
-UNAVAILABLE = "Corrected copies are unavailable. Please try again."
 
 
 def get_box_set_data_controller() -> BoxSetDataController:
@@ -179,15 +177,10 @@ def access(
 ) -> dict:
     """The copy, with the user's level on it as record["permission"]; 404 if they may not see it,
     403 if they may see it but not do what needs `needed`."""
-    try:
-        record = controller.load(set_id)
-        share = (
-            controller.share_of(set_id, user.id)
-            if record and record["owner_id"] != user.id
-            else None
-        )
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    record = controller.load(set_id)
+    share = (
+        controller.share_of(set_id, user.id) if record and record["owner_id"] != user.id else None
+    )
     level = (
         level_of(record["owner_id"], record.get("everyone") or "none", user.id, share)
         if record
@@ -202,10 +195,7 @@ def access(
 
 
 def _current(controller: BoxSetDataController, set_id: int, level: str = "owner") -> BoxSet:
-    try:
-        record = controller.load(set_id)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    record = controller.load(set_id)
     if record is None:  # deleted while this request ran
         raise HTTPException(404, "Corrected copy not found.")
     return build({**record, "permission": level})
@@ -246,8 +236,6 @@ def create_box_set(
         made = controller.create_from_analysis(user.id, request.analysis_id)
     except NotEditable as error:
         raise HTTPException(422, str(error)) from error
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
     if made is None:
         raise HTTPException(404, "Analysis not found.")
     set_id, created = made
@@ -290,8 +278,6 @@ def _tablet_copy(
         raise HTTPException(503, str(error)) from error
     except (FileNotFoundError, RuntimeError) as error:
         raise HTTPException(503, "The sign reader is unavailable.") from error
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
 
 
 @router.get("/tablets/{slug}/box-set", response_model=BoxSet, responses=ERRORS)
@@ -302,10 +288,7 @@ def tablet_box_set(
 ) -> BoxSet:
     """Your most recently changed copy of a corpus tablet, if you made one (404 otherwise).
     GET /tablets/{slug}/versions lists all of them."""
-    try:
-        set_id = controller.find_for_tablet(user.id, slug)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    set_id = controller.find_for_tablet(user.id, slug)
     if set_id is None:
         raise HTTPException(404, "Corrected copy not found.")
     return build(access(controller, set_id, user))
@@ -314,10 +297,7 @@ def tablet_box_set(
 @router.get("/analysis/{analysis_id}/box-set", response_model=BoxSet, responses=ERRORS)
 def analysis_box_set(analysis_id: Identifier, user: CurrentUser, controller: Controller) -> BoxSet:
     """Your corrected copy of an analysis, if you made one (404 otherwise)."""
-    try:
-        set_id = controller.find_for_analysis(user.id, analysis_id)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    set_id = controller.find_for_analysis(user.id, analysis_id)
     if set_id is None:
         raise HTTPException(404, "Corrected copy not found.")
     return build(access(controller, set_id, user))
@@ -344,8 +324,6 @@ def edit_box_set(
         return _conflict(controller, set_id, level)
     except EditError as error:
         raise HTTPException(422, str(error)) from error
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
     return _current(controller, set_id, level)
 
 
@@ -355,10 +333,7 @@ def delete_box_set(
 ) -> Response:
     """Throw the copy away, with its history and shares. The analysis itself stays."""
     access(controller, set_id, user, "owner")
-    try:
-        controller.delete(set_id)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    controller.delete(set_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -372,10 +347,7 @@ def box_set_changes(
 ) -> BoxChangePage:
     """Every change to the copy, newest first."""
     access(controller, set_id, user)
-    try:
-        rows = controller.changes(set_id, limit, before)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    rows = controller.changes(set_id, limit, before)
     items = [
         BoxChange(
             id=row["id"],
@@ -416,8 +388,6 @@ def revert_change(
         raise HTTPException(404, "Change not found.") from error
     except EditError as error:
         raise HTTPException(422, str(error)) from error
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
     return _current(controller, set_id, level)
 
 
@@ -441,9 +411,6 @@ def box_set_image(set_id: Identifier, user: CurrentUser, controller: Controller)
         if path is None:
             raise HTTPException(404, "Image not found.")
         return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-store"})
-    try:
-        stored = controller.image(set_id)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    stored = controller.image(set_id)
     # #93's image storage: the kept upload, never cached, served as the type it was checked to be.
     return tablet_response(stored)

@@ -7,10 +7,9 @@ from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from mysql.connector import Error as DatabaseError
 from pydantic import BaseModel
 
-from backend.app.data_controller.data_controller import DataController
+from backend.app.data_controller.link_data_controller import LinkDataController
 from backend.app.model.analysis import ApiError
 
 router = APIRouter(prefix="/community", tags=["community"])
@@ -18,25 +17,6 @@ TARGET = re.compile(
     r"^(glyph:[A-Za-z0-9]+(?:-[A-Za-z0-9]+){0,6}:[0-9]{1,7}|edition:[1-9][0-9]{0,19}|sign:[A-Za-z0-9]{1,12})$"
 )
 MAX_LINKED = 20
-
-
-class LinkDataController(DataController):
-    def linked(self, key: str, limit: int) -> list[dict]:
-        """Discussions with a comment that mentions `key` (the token's destination), newest first."""
-        pattern = "%](" + key.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + ")%"
-        with self.connection() as connection:
-            cursor = connection.cursor(dictionary=True)
-            try:
-                cursor.execute(
-                    "SELECT d.id, d.title, u.username AS author, MAX(c.created_at) AS mentioned_at "
-                    "FROM community_comment c JOIN community_discussion d ON d.id = c.discussion_id "
-                    "JOIN `user` u ON u.id = d.author_id WHERE c.body LIKE %s "
-                    "GROUP BY d.id, d.title, u.username ORDER BY mentioned_at DESC LIMIT %s",
-                    (pattern, limit),
-                )
-                return cursor.fetchall()
-            finally:
-                cursor.close()
 
 
 def get_link_data_controller() -> LinkDataController:
@@ -70,10 +50,7 @@ def linked_discussions(
     sign:<sign ID>, as written in mentions."""
     if not TARGET.fullmatch(target):
         raise HTTPException(422, "Give glyph:<tablet>:<position>, edition:<id> or sign:<sign>.")
-    try:
-        rows = links.linked(target, MAX_LINKED)
-    except DatabaseError as error:
-        raise HTTPException(503, "Discussions are unavailable. Please try again.") from error
+    rows = links.linked(target, MAX_LINKED)
     return LinkedDiscussions(
         target=target,
         items=[

@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 from backend.app import glyph_index, mentions
 from backend.app.data_controller.edition_data_controller import EditionDataController
 from backend.app.main import app
-from backend.app.routes.link_routes import LinkDataController, get_link_data_controller
+from backend.app.data_controller.link_data_controller import LinkDataController
+from backend.app.routes.link_routes import get_link_data_controller
 from backend.tests import glyph_fixtures
 from backend.tests.test_box_sets import sql_controller
 

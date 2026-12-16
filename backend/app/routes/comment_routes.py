@@ -8,7 +8,6 @@ from datetime import timezone
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Query, Response, status
-from mysql.connector import Error as DatabaseError
 from pydantic import BaseModel, Field, field_validator
 
 from backend.app.auth import AuthenticatedWrite, CurrentUser
@@ -16,7 +15,7 @@ from backend.app.model.analysis import ApiError
 from backend.app.model.box_set import Author
 from backend.app.notifications import copy_name, notify, quote
 from backend.app.rate_limit import COMMENTS
-from backend.app.routes.box_set_routes import UNAVAILABLE, Controller, access
+from backend.app.routes.box_set_routes import Controller, access
 from backend.app.sharing import allows
 
 router = APIRouter(tags=["box set comments"])
@@ -70,10 +69,7 @@ def list_comments(
 ) -> list[Comment]:
     """The copy's newest comments (500 at most), oldest first; with box_id, only that box's thread."""
     record = access(controller, set_id, user)
-    try:
-        rows = controller.comments(set_id, box_id, limit)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    rows = controller.comments(set_id, box_id, limit)
     moderator = allows(record["permission"], "manage")
     return [_comment(row, user.id, moderator) for row in rows]
 
@@ -93,10 +89,7 @@ def add_comment(
         box["id"] == request.box_id and not box["deleted"] for box in record["boxes"]
     ):
         raise HTTPException(422, f"Box {request.box_id} is not on this copy.")
-    try:
-        row = controller.add_comment(set_id, request.box_id, user.id, request.body)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    row = controller.add_comment(set_id, request.box_id, user.id, request.body)
     COMMENTS.record(f"user:{user.id}")
     notify(
         [record["owner_id"]],
@@ -118,13 +111,10 @@ def delete_comment(
     set_id: Identifier, comment_id: Identifier, user: AuthenticatedWrite, controller: Controller
 ) -> Response:
     record = access(controller, set_id, user)
-    try:
-        found = controller.comment(set_id, comment_id)
-        if found is None:
-            raise HTTPException(404, "Comment not found.")
-        if found["author_id"] != user.id and not allows(record["permission"], "manage"):
-            raise HTTPException(403, "You can only delete your own comments.")
-        controller.delete_comment(comment_id)
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    found = controller.comment(set_id, comment_id)
+    if found is None:
+        raise HTTPException(404, "Comment not found.")
+    if found["author_id"] != user.id and not allows(record["permission"], "manage"):
+        raise HTTPException(403, "You can only delete your own comments.")
+    controller.delete_comment(comment_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -9,7 +9,6 @@ from itertools import combinations
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request, Response, status
-from mysql.connector import Error as DatabaseError
 
 from backend.app import box_matching, corpus, glyph_index
 from backend.app.auth import COOKIE_NAME, AuthenticatedWrite, CurrentUser, current_user
@@ -28,7 +27,7 @@ from backend.app.model.versions import (
     VersionBox,
 )
 from backend.app.notifications import notify, tablet_name
-from backend.app.routes.box_set_routes import UNAVAILABLE, Controller, _catalogue, _current, access
+from backend.app.routes.box_set_routes import Controller, _catalogue, _current, access
 from backend.app.sharing import level_of
 
 router = APIRouter(tags=["tablet versions"])
@@ -83,10 +82,7 @@ def tablet_versions(slug: Slug, request: Request, controller: Controller) -> Tab
     ]
     user = _optional_user(request)
     if user is not None:
-        try:
-            rows = controller.versions_for_tablet(user.id, slug)
-        except DatabaseError as error:
-            raise HTTPException(503, UNAVAILABLE) from error
+        rows = controller.versions_for_tablet(user.id, slug)
         items.extend(_copy_version(row, user.id) for row in rows)
     return TabletVersions(slug=slug, tablet=tablet, items=items)
 
@@ -281,12 +277,9 @@ def merge_versions(
         for version, _boxes_, _owner in found
     ]
     width, height = corpus.image_size(path)
-    try:
-        set_id = controller.create_edition(
-            user.id, request.tablet, request.title, width, height, boxes, merged_from
-        )
-    except DatabaseError as error:
-        raise HTTPException(503, UNAVAILABLE) from error
+    set_id = controller.create_edition(
+        user.id, request.tablet, request.title, width, height, boxes, merged_from
+    )
     # The owners of the copies whose boxes were kept (the scholars and the model are no one to tell).
     used = {
         described[f"copy:{kept['source_set_id']}"][1]

@@ -205,7 +205,7 @@ def test_storage_errors_are_503(admin, stores):
 
 
 def test_the_query_leaves_deleted_boxes_out(monkeypatch):
-    from backend.app.training_export import ExportDataController
+    from backend.app.data_controller.export_data_controller import ExportDataController
 
     connection = MagicMock()
     cursor = connection.cursor.return_value

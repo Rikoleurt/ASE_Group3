@@ -203,7 +203,7 @@ def test_the_zip_streams_from_a_temporary_file_that_is_then_removed(monkeypatch,
 
 
 def test_the_export_query_marks_and_filters_untrusted_owners(monkeypatch):
-    from backend.app.training_export import ExportDataController
+    from backend.app.data_controller.export_data_controller import ExportDataController
 
     monkeypatch.setenv("SIGN_REVIEWERS", "listed")
     rows = [
