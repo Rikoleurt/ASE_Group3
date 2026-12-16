@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app.data_controller.analysis_data_controller import AnalysisDataController
+from backend.app.services import analysis as reader
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.main import app
 from backend.tests.test_history import png, result
@@ -32,7 +32,7 @@ def login(client, name, index):
 
 
 def test_votes_add_switch_remove_and_survive_a_reload(monkeypatch):
-    monkeypatch.setattr(AnalysisDataController, "analyze", lambda *a, **kw: result())
+    monkeypatch.setattr(reader, "analyze", lambda *a, **kw: result())
     name = uuid4().hex
     ids = []
     headers = {"X-Requested-With": "ASE"}
