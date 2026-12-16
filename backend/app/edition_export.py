@@ -11,7 +11,6 @@ import base64
 import csv
 import io
 import json
-import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -19,10 +18,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 from backend.app.model.edition import Release
 from backend.app.reading import CREDIT
+from backend.app.settings import settings
 
-PUBLIC_URL = os.getenv("PUBLIC_URL", "").rstrip(
-    "/"
-)  # e.g. https://linear-a.example.org; empty: relative links
+PUBLIC_URL = settings.public_url  # e.g. https://linear-a.example.org; empty: relative links
 LICENCE = (
     f"Drawings and transcriptions: SigLA (Salgarella & Castellan) via lineara.eu (M. Navarre), "
     f"{CREDIT['licence']} ({CREDIT['url']}). This edition is shared under the same licence."

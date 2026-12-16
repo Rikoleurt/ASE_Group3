@@ -17,7 +17,6 @@ Data licence: SigLA-derived, CC BY-NC-SA 4.0 (credit in `reading.CREDIT`).
 from __future__ import annotations
 
 import json
-import os
 import re
 from threading import Lock
 from dataclasses import dataclass
@@ -28,13 +27,14 @@ import numpy as np
 
 from backend.app import reading
 from backend.app.reading import SLUG
+from backend.app.settings import settings
 
 from la import clustering, fetch, glyphembed, signboxes
 
 ROOT = Path(__file__).resolve().parents[2]
 SIGN_ID = re.compile(r"[A-Za-z0-9]{1,12}")
 ANNOTATIONS = ROOT / "fraction-solver" / "out" / "yolo_signs" / "annotations.json"
-EMBEDDINGS = Path(os.getenv("GLYPH_EMBEDDINGS", ROOT / "models" / "glyph_embeddings.npz"))
+EMBEDDINGS = settings.glyph_embeddings
 
 
 class CorpusMissing(Exception):

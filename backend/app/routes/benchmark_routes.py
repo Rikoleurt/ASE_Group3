@@ -4,21 +4,21 @@ Public and database-free: the files hold only derived numbers (see benchmark/pub
 """
 
 import json
-import os
 import re
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 
+from backend.app.settings import settings
+
 router = APIRouter(prefix="/benchmarks", tags=["benchmarks"])
 
-DEFAULT_HISTORY = Path(__file__).resolve().parents[3] / "benchmark" / "history"
 VERSION_NAME = re.compile(r"^[A-Za-z0-9._@-]{1,100}$")
 _cache: dict[Path, tuple[int, dict]] = {}
 
 
 def history_dir() -> Path:
-    return Path(os.getenv("BENCHMARK_HISTORY_DIR") or DEFAULT_HISTORY)
+    return settings.benchmark_history_dir
 
 
 def _read(path: Path) -> dict:

@@ -10,7 +10,6 @@ are present next to a trained detector.
 import hashlib
 import json
 import logging
-import os
 from base64 import b64encode
 from functools import lru_cache
 from math import ceil
@@ -22,17 +21,19 @@ import cv2
 import numpy as np
 import torch
 
+from backend.app.settings import settings
+
 log = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parents[2]
 HT13_IMAGE = Path(__file__).resolve().parent / "static" / "ht13.webp"
 YOLO_WEIGHTS = ROOT / "yolo26n.pt"
-SIGN_WEIGHTS = Path(os.getenv("SIGN_DETECTOR_WEIGHTS", ROOT / "models" / "linear_a_signs.pt"))
+SIGN_WEIGHTS = settings.sign_detector_weights
 # Sign names and roles travel beside the weights, as `<weights>.json` (out/sign_crops/classes.json).
-CLASSIFIER_WEIGHTS = Path(os.getenv("SIGN_CLASSIFIER_WEIGHTS", ROOT / "models" / "linear_a_classifier.pt"))
+CLASSIFIER_WEIGHTS = settings.sign_classifier_weights
 # Optional refinements of the classifier's naming, chosen with the benchmark (benchmark/models.yaml,
 # signs-v1-tta-knn-comparer): written by scripts/build_reader.py. Without the file the plain classifier names.
-READER_CONFIG = Path(os.getenv("SIGN_READER_CONFIG", ROOT / "models" / "linear_a_reader.json"))
+READER_CONFIG = settings.sign_reader_config
 
 SIGN_IMGSZ = 1024
 CANDIDATES = 3
@@ -41,7 +42,7 @@ INFERENCE_LOCK = Lock()
 # 16-CPU Windows laptop torch's default (8) made one HT13 reading take ~21 s
 # instead of ~0.7 s with 2. Set in each inference call, not once: the thread
 # count is per OS thread, and FastAPI runs routes in worker threads.
-INFERENCE_THREADS = int(os.getenv("INFERENCE_THREADS", "2"))
+INFERENCE_THREADS = settings.inference_threads
 
 
 @lru_cache(maxsize=2)
