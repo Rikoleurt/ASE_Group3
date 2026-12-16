@@ -32,3 +32,11 @@ export async function logIn(page, account) {
   await page.getByLabel('Password').fill(account.password)
   await page.getByRole('button', { name: 'Log in', exact: true }).click()
 }
+
+/** Registers the account and logs in through the form, as a reader would. */
+export async function signIn(page, account) {
+  await register(page, account)
+  await page.goto('/login')
+  await logIn(page, account)
+  await expect(page).toHaveURL(/\/profile$/)
+}

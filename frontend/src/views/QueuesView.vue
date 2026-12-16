@@ -4,6 +4,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { sessionFetch, sessionReviewer } from '../state/session'
+import { failureMessage } from '../api'
 
 const PAGE = 25
 const TABS = computed(() => [
@@ -94,10 +95,7 @@ async function load(more = false) {
     }
   } catch (failure) {
     if (mine !== request) return
-    ERROR.value =
-      failure instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : failure.message
+    ERROR.value = failureMessage(failure)
   } finally {
     if (mine === request) LOADING.value = false
   }

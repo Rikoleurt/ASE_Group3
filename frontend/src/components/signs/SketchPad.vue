@@ -5,6 +5,7 @@
 // only the latest answer is shown. Picking a suggestion emits `pick` with the sign ID.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import SignPreview from './SignPreview.vue'
+import { detailOr, failureMessage } from '../../api'
 
 const props = defineProps({
   limit: { type: Number, default: 8 },
@@ -110,18 +111,12 @@ async function search() {
     const response = await fetch('/api/glyphs/sketch', { method: 'POST', body: form })
     const body = await response.json().catch(() => null)
     if (mine !== request) return
-    if (!response.ok)
-      throw new Error(
-        typeof body?.detail === 'string' ? body.detail : 'The sketch could not be searched.',
-      )
+    if (!response.ok) throw new Error(detailOr(body, 'The sketch could not be searched.'))
     RESULTS.value = body.items
     STATUS.value = 'done'
   } catch (failure) {
     if (mine !== request) return
-    ERROR.value =
-      failure instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : failure.message
+    ERROR.value = failureMessage(failure)
     STATUS.value = 'error'
   }
 }

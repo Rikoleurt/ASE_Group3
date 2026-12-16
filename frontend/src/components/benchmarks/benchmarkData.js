@@ -204,3 +204,77 @@ export function missingNote(tile, stages) {
   if (tile.key === 'recall') return 'this version does not detect signs'
   return 'this version does not identify signs'
 }
+
+// A version's headline score in words, for the dropdown and the playback line.
+export const scoreText = (entry) => {
+  const h = headline(entry)
+  return h.value == null ? 'no score' : `${pct(h.value)} ${h.fallback ? 'named' : 'read'}`
+}
+
+export const optionText = (entry) =>
+  `${entry.version} — ${scoreText(entry)}${headline(entry).fallback && headline(entry).value != null ? ' (identification only)' : ''}`
+
+// One line about a version: what it is, its split and reference, and any stage it skips.
+export function aboutVersion(c) {
+  if (!c) return ''
+  const only =
+    c.stages && !c.stages.detection
+      ? ' · identification only'
+      : c.stages && !c.stages.identification && c.kind !== 'one_stage'
+        ? ' · detection only'
+        : ''
+  return `${c.version}: ${c.description} · ${c.split} split · ${c.tablets} tablets · vs ${c.reference}${only}`
+}
+
+// Accuracy by how often a sign was seen in training, in BUCKET_ORDER, then any other buckets.
+export function bucketBars(d) {
+  if (!d) return []
+  const keys = Object.keys(d.by_bucket ?? {})
+  const sorted = [
+    ...BUCKET_ORDER.filter((k) => keys.includes(k)),
+    ...keys.filter((k) => !BUCKET_ORDER.includes(k)),
+  ]
+  return sorted.map((k) => ({
+    key: k,
+    label: BUCKET_LABELS[k] ?? k,
+    short: BUCKET_SHORT[k],
+    value: d.by_bucket[k],
+    count: d.bucket_counts?.[k],
+  }))
+}
+
+// Accuracy by sign role (syllable, logogram, fraction, ...).
+export function roleBars(d) {
+  if (!d) return []
+  // True signs per role as published (role_counts); older files fall back to summing per-sign counts.
+  let counts = d.role_counts
+  if (!counts || !Object.keys(counts).length) {
+    counts = {}
+    for (const s of d.signs ?? []) counts[s.role] = (counts[s.role] ?? 0) + (s.n ?? 0)
+  }
+  return Object.keys(d.by_role ?? {})
+    .sort()
+    .map((k) => ({ key: k, label: k, value: d.by_role[k], count: counts[k] }))
+}
+
+// What a version costs to run and train.
+export function costRows(d) {
+  const c = d?.cost ?? {}
+  return [
+    {
+      key: 'latency',
+      label: 'CPU time per tablet',
+      value: c.latency_s != null ? `${c.latency_s.toFixed(2)} s` : null,
+    },
+    {
+      key: 'weights',
+      label: 'Model weights',
+      value: c.weights_mb != null ? `${c.weights_mb.toFixed(1)} MB` : null,
+    },
+    {
+      key: 'train',
+      label: 'Training time',
+      value: c.train_minutes != null ? `${Math.round(c.train_minutes)} min` : null,
+    },
+  ]
+}

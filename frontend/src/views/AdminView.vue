@@ -5,6 +5,7 @@ import VotingRightsEditor from '../components/admin/VotingRightsEditor.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { loadSession, sessionFetch, sessionUser } from '../state/session'
+import { detailOr, failureMessage } from '../api'
 
 const PAGE_SIZE = 50
 const ROLES = [
@@ -32,14 +33,11 @@ const PAGES = computed(() => ({
 }))
 
 const isSelf = (user) => user.id === sessionUser.value?.id
-const failure = (error) =>
-  error instanceof TypeError
-    ? "Couldn't reach the server. Check your connection and try again."
-    : error.message
+const failure = (error) => failureMessage(error)
 
 async function detail(response, fallback) {
   const body = await response.json().catch(() => null)
-  return typeof body?.detail === 'string' ? body.detail : fallback
+  return detailOr(body, fallback)
 }
 
 let loadId = 0

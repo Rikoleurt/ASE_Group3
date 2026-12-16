@@ -3,6 +3,7 @@
 // user at a level. Shown to the owner and to people who manage the copy.
 import { computed, onMounted, ref, watch } from 'vue'
 import { sessionFetch, sessionUser } from '../../state/session'
+import { detailOr, failureMessage } from '../../api'
 
 const props = defineProps({
   setId: { type: Number, required: true },
@@ -60,17 +61,10 @@ async function call(url, options = {}) {
     if (response.status === 204) return null
     const body = await response.json().catch(() => null)
     if (!response.ok)
-      throw new Error(
-        typeof body?.detail === 'string'
-          ? body.detail
-          : 'Sharing could not be changed. Please try again.',
-      )
+      throw new Error(detailOr(body, 'Sharing could not be changed. Please try again.'))
     return body
   } catch (failure) {
-    ERROR.value =
-      failure instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : failure.message
+    ERROR.value = failureMessage(failure)
     return undefined
   } finally {
     BUSY.value = false

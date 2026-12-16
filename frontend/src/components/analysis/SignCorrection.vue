@@ -6,6 +6,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { sessionFetch } from '../../state/session'
 import SignPreview from '../signs/SignPreview.vue'
 import { searchSigns } from '../signs/signSearch'
+import { detailOr, failureMessage } from '../../api'
 
 const props = defineProps({
   sign: { type: Object, required: true },
@@ -68,19 +69,12 @@ async function submit(uncertain) {
     const body = await response.json().catch(() => null)
     if (signId !== props.sign.id) return
     if (!response.ok) {
-      throw new Error(
-        typeof body?.detail === 'string'
-          ? body.detail
-          : 'Something went wrong on the server. Please try again.',
-      )
+      throw new Error(detailOr(body, 'Something went wrong on the server. Please try again.'))
     }
     SAVED.value = body
   } catch (error) {
     if (signId !== props.sign.id) return
-    ERROR.value =
-      error instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : error.message
+    ERROR.value = failureMessage(error)
   } finally {
     PENDING.value = false
   }

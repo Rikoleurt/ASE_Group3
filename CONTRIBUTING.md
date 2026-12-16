@@ -17,7 +17,7 @@ repository root.
 | API contract | `contract/openapi.json` matches the backend, and the frontend only calls endpoints and reads fields that exist in it | Nothing running | Backend: `backend/tests/test_api_contract.py`; frontend: `ApiContract.spec.js` |
 | MySQL integration | Registration, login, uniqueness, profile fields and the seed account against a real database | MySQL initialized by `init.sql` | `RUN_MYSQL_TESTS=1 uv run --project backend --no-sync python -m pytest backend/tests -m mysql` |
 | Frontend unit | Vue components and views, with `fetch` stubbed | Nothing running | `npm --prefix frontend run test:unit -- --run` |
-| Browser end-to-end | Sign up, log out, log in, wrong password, a refused upload, and HT 13 read by the trained reader with boxes, fraction check and history, in Chromium against the real frontend, backend and MySQL | MySQL, `models/` from `fetch_models.py --tag signs-v1`, Chromium | `cd e2e && npx playwright test` |
+| Browser end-to-end | Sign up, log out, log in, wrong password, a refused upload, and HT 13 read by the trained reader with boxes, fraction check and history; the Tablets page, the copy editor, the glyph pane and the Benchmarks page; in Chromium against the real frontend, backend and MySQL | MySQL, `models/` from `fetch_models.py --tag signs-v1`, the corpus from `fetch_corpus.py`, Chromium | `cd e2e && npx playwright test` |
 | Research | `fraction-solver` on synthetic data | Nothing running | `uv run --project fraction-solver --no-sync python -m pytest fraction-solver/tests -ra` |
 | Research, corpus | `test_parse.py` on real lineara.eu tablets | The cached corpus (`python -m la.cli fetch`) | (included above; skipped without the corpus) |
 
@@ -69,14 +69,15 @@ add `--env-file .env` after `uv run`.
 
 ```bash
 uv run --project backend python scripts/fetch_models.py --tag signs-v1
+uv run --project backend python scripts/fetch_corpus.py
 docker compose up -d --wait mysql
 cd e2e && npx playwright test
 ```
 
 Playwright starts the backend (port 8000) and the frontend (port 5173) and waits
 for both; if they are already running, it reuses them. Before the tests it checks
-that MySQL answers and that the trained reader is in `models/`, and stops with the
-command to run if not: the tablet journey must never pass on the generic
+that MySQL answers, that the trained reader is in `models/` and that the corpus is
+in `fraction-solver/`, and stops with the command to run if not: the tablet journey must never pass on the generic
 `yolo26n.pt`. The tablet is HT 13, converted to PNG from
 `backend/app/static/ht13.webp` into `e2e/.fixtures/`. It comes from SigLA
 (E. Salgarella & S. Castellan) via lineara.eu (M. Navarre) under CC BY-NC-SA 4.0,

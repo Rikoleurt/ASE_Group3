@@ -1,0 +1,7 @@
+/* In the compact pane (beside the Benchmarks sign grid), smaller images. */
+.compact .card-crop {
+  height: 4rem;
+}
+.compact .card-thumb {
+  height: 5rem;
+}

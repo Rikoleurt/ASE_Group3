@@ -3,6 +3,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { sessionFetch } from '../state/session'
+import { failureMessage } from '../api'
 
 const LEVEL_TEXT = {
   view: 'Can view',
@@ -27,10 +28,7 @@ async function load() {
     if (!response.ok) throw new Error('The shared copies could not be loaded. Please try again.')
     COPIES.value = await response.json()
   } catch (failure) {
-    ERROR.value =
-      failure instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : failure.message
+    ERROR.value = failureMessage(failure)
   } finally {
     LOADING.value = false
   }

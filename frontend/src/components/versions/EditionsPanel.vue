@@ -4,6 +4,7 @@
 // chose another, which is shown with the admin's reason. Admins choose or return to the vote here.
 import { computed, ref, watch } from 'vue'
 import { sessionAdmin, sessionFetch, sessionUser } from '../../state/session'
+import { failureMessage, responseDetail } from '../../api'
 
 const props = defineProps({ slug: { type: String, required: true } })
 const MIN_REASON = 15
@@ -14,14 +15,6 @@ const BUSY = ref(false)
 const CHOOSING = ref(null) // release id an admin is choosing, or 'clear'
 const REASON = ref('')
 const REASON_OK = computed(() => REASON.value.trim().split(/\s+/).join(' ').length >= MIN_REASON)
-
-async function detail(response, fallback) {
-  const body = await response.json().catch(() => null)
-  if (typeof body?.detail === 'string') return body.detail
-  if (Array.isArray(body?.detail))
-    return body.detail.map((item) => item.msg?.replace(/^Value error, /, '')).join(' ')
-  return fallback
-}
 
 let request = 0
 async function load() {
@@ -46,15 +39,12 @@ async function send(url, method, body) {
       ...(body ? { body: JSON.stringify(body) } : {}),
     })
     if (!response.ok)
-      throw new Error(await detail(response, 'That did not work. Please try again.'))
+      throw new Error(await responseDetail(response, 'That did not work. Please try again.'))
     PAGE.value = await response.json()
     CHOOSING.value = null
     REASON.value = ''
   } catch (failure) {
-    ERROR.value =
-      failure instanceof TypeError
-        ? "Couldn't reach the server. Check your connection and try again."
-        : failure.message
+    ERROR.value = failureMessage(failure)
   } finally {
     BUSY.value = false
   }

@@ -2,23 +2,26 @@
 // Your corrected copy of a tablet's boxes (#85): move, resize, draw and delete boxes, name
 // each box's sign, then save. Saving sends every change as one batch; the reading below
 // (lines, transliteration, fraction check) is worked out again from the saved boxes.
-import DiscussionLinks from '../components/DiscussionLinks.vue'
-import { useGlyphActivity } from '../composables/useGlyphActivity'
-import ReleasePanel from '../components/versions/ReleasePanel.vue'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import BoxEditor from '../components/boxes/BoxEditor.vue'
-import ShareDialog from '../components/boxes/ShareDialog.vue'
-import HistoryPanel from '../components/boxes/HistoryPanel.vue'
-import BoxComments from '../components/boxes/BoxComments.vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import FractionCheck from '../components/analysis/FractionCheck.vue'
-import SignPicker from '../components/signs/SignPicker.vue'
-import SignPreview from '../components/signs/SignPreview.vue'
-import { marksOf, useBoxSet } from '../composables/useBoxSet'
-import MarksPanel from '../components/boxes/MarksPanel.vue'
+import BoxComments from '../components/boxes/BoxComments.vue'
+import BoxEditor from '../components/boxes/BoxEditor.vue'
+import BoxList from '../components/boxes/BoxList.vue'
+import EditToolbar from '../components/boxes/EditToolbar.vue'
+import HistoryPanel from '../components/boxes/HistoryPanel.vue'
+import ReadingOrderBar from '../components/boxes/ReadingOrderBar.vue'
+import SelectedBoxPanel from '../components/boxes/SelectedBoxPanel.vue'
+import ShareDialog from '../components/boxes/ShareDialog.vue'
 import ShortcutHelp from '../components/boxes/ShortcutHelp.vue'
 import ZoomFrame from '../components/boxes/ZoomFrame.vue'
+import ReleasePanel from '../components/versions/ReleasePanel.vue'
+import { positionOf, useBoxSet } from '../composables/useBoxSet'
 import { useCatalogue } from '../composables/useCatalogue'
+import { useEditorShortcuts } from '../composables/useEditorShortcuts'
+import { useGlyphActivity } from '../composables/useGlyphActivity'
+import { useReadingOrder } from '../composables/useReadingOrder'
+import { useUnsavedGuard } from '../composables/useUnsavedGuard'
 
 const route = useRoute()
 const router = useRouter()
@@ -27,56 +30,25 @@ const { copy, boxes, loading, saving, error, conflict, changes, dirty, history }
 const SELECTED_ID = ref(null)
 const ZOOMER = ref(null)
 const HELP = ref(false) // the shortcut list (?)
-// Setting the reading order by hand (workbench, story F): lines of box ids, clicked in order.
-const ORDERING = ref(null)
-const ORDER_BADGES = computed(() =>
-  Object.fromEntries(
-    (ORDERING.value ?? []).flatMap((ids, line) =>
-      ids.map((id, seq) => [id, `${line + 1}·${seq + 1}`]),
-    ),
-  ),
-)
-
-function startOrdering() {
-  SELECTED_ID.value = null
-  ORDERING.value = [[]]
-}
-
-function chooseBox(id) {
-  if (!ORDERING.value) {
-    SELECTED_ID.value = id
-    return
-  }
-  if (id == null || ORDERING.value.some((ids) => ids.includes(id))) return
-  const lines = ORDERING.value.map((ids) => [...ids])
-  lines[lines.length - 1].push(id)
-  ORDERING.value = lines
-}
-
-function newLine() {
-  if (ORDERING.value.at(-1).length) ORDERING.value = [...ORDERING.value, []]
-}
-
-// One function per two-step button: Prettier splits two-statement inline handlers onto lines
-// without semicolons (semi: false), which the Vue template compiler cannot parse.
-function useAutomaticOrder() {
-  ORDERING.value = [[]]
-  finishOrdering(true)
-}
+// Setting the reading order by hand (workbench, story F).
+const {
+  ORDERING,
+  ORDER_BADGES,
+  startOrdering,
+  chooseBox,
+  newLine,
+  finishOrdering,
+  useAutomaticOrder,
+} = useReadingOrder(set, SELECTED_ID)
 
 function loadLatest() {
   set.takeNewer()
   SELECTED_ID.value = null
 }
 
-function finishOrdering(apply) {
-  if (apply) set.setOrder(ORDERING.value.filter((ids) => ids.length))
-  ORDERING.value = null
-}
 // Bubbles with new activity on boxes that started as a scholars' sign (workbench, story I).
 const TABLET = computed(() => copy.value?.source.tablet ?? null)
 const { COUNTS: ACTIVITY, seen } = useGlyphActivity(TABLET)
-const positionOf = (box) => (box?.source?.kind === 'scholar' ? box.source.box_id : null)
 const BADGES = computed(() =>
   Object.fromEntries(
     boxes.value
@@ -174,6 +146,7 @@ function mergedName(source) {
 // "No sign yet" in lists and headings; HistoryPanel and the screen-reader labels use it too.
 const signName = (sign) => (sign ? (GLYPHS.value[sign]?.name ?? sign) : 'No sign yet')
 const glyphOf = (sign) => (sign ? (GLYPHS.value[sign]?.glyph ?? '') : '')
+const previewUrl = (sign) => GLYPHS.value[sign]?.preview_url ?? null
 
 let loadId = 0
 async function load() {
@@ -227,99 +200,21 @@ function discard() {
   }
 }
 
-// Editor shortcuts (workbench, story K); ? lists them. Returns whether the key was one.
-function shortcut(event) {
-  const key = event.key
-  if (key === '?') {
-    HELP.value = !HELP.value
-    return true
-  }
-  if (key === 'Escape' && HELP.value) {
-    HELP.value = false
-    return true
-  }
-  const zoom = { '+': 'zoomIn', '=': 'zoomIn', '-': 'zoomOut', 0: 'fit' }[key]
-  if (zoom) {
-    ZOOMER.value?.[zoom]()
-    return true
-  }
-  const lower = key.toLowerCase()
-  if (lower === 'n' || lower === 'p') {
-    const order = ORDERED.value
-    if (!order.length) return true
-    const at = order.findIndex((box) => box.id === SELECTED_ID.value)
-    const step = lower === 'n' ? 1 : -1
-    SELECTED_ID.value =
-      order[
-        at < 0 ? (step > 0 ? 0 : order.length - 1) : (at + step + order.length) % order.length
-      ].id
-    return true
-  }
-  if (!CAN_EDIT.value) return false
-  if (lower === 'v' || lower === 'd') {
-    MODE.value = lower === 'v' ? 'select' : 'draw'
-    return true
-  }
-  if (/^[1-5]$/.test(key) && SELECTED.value?.candidates?.[Number(key) - 1]) {
-    pick(SELECTED.value.candidates[Number(key) - 1].sign)
-    return true
-  }
-  return false
-}
-
-function onKey(event) {
-  // Typing in a text field is not a shortcut; a focused checkbox, radio or slider does not count.
-  const target = event.target
-  const typing =
-    ['TEXTAREA', 'SELECT'].includes(target?.tagName) ||
-    target?.isContentEditable ||
-    (target?.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'button'].includes(target.type))
-  // Shortcuts wait for a drag, a save or an undo to finish (#98).
-  if (typing || LOCKED.value || EDITOR.value?.busy()) return
-  const plain = !event.ctrlKey && !event.metaKey && !event.altKey
-  if (plain && shortcut(event)) {
-    event.preventDefault()
-    return
-  }
-  if (plain && CAN_EDIT.value && SELECTED.value && ['u', 'w'].includes(event.key.toLowerCase())) {
-    // U: uncertain reading on or off; W: a word ends after this sign (workbench, story F).
-    event.preventDefault()
-    const marks = marksOf(SELECTED.value)
-    set.setMarks(
-      SELECTED.value.id,
-      event.key.toLowerCase() === 'u'
-        ? { certainty: marks.certainty === 'uncertain' ? 'certain' : 'uncertain' }
-        : { word_end: !marks.word_end },
-    )
-    return
-  }
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
-    event.preventDefault()
-    set.undo()
-  } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-    event.preventDefault()
-    save()
-  }
-}
-
-function warnBeforeClosing(event) {
-  if (!dirty.value) return
-  event.preventDefault()
-  event.returnValue = ''
-}
-
-const leave = () =>
-  !dirty.value || window.confirm('You have unsaved changes. Leave without saving?')
-onBeforeRouteLeave(leave)
-onBeforeRouteUpdate(leave) // another copy at the same page
-onMounted(() => {
-  window.addEventListener('keydown', onKey)
-  window.addEventListener('beforeunload', warnBeforeClosing)
+useEditorShortcuts({
+  set,
+  help: HELP,
+  zoomer: ZOOMER,
+  editor: EDITOR,
+  mode: MODE,
+  ordered: ORDERED,
+  selectedId: SELECTED_ID,
+  selected: SELECTED,
+  canEdit: CAN_EDIT,
+  locked: LOCKED,
+  pick,
+  save,
 })
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', onKey)
-  window.removeEventListener('beforeunload', warnBeforeClosing)
-})
+useUnsavedGuard(dirty)
 watch(() => route.params.id, load, { immediate: true })
 </script>
 
@@ -404,129 +299,30 @@ watch(() => route.params.id, load, { immediate: true })
     <div v-if="copy" class="mt-6 flex flex-col gap-8 lg:flex-row">
       <section class="lg:w-3/5" aria-label="Tablet">
         <ShortcutHelp v-if="HELP" @close="HELP = false" />
-        <div
+        <EditToolbar
           v-if="CAN_EDIT"
-          class="mb-3 flex flex-wrap items-center gap-2"
-          role="toolbar"
-          aria-label="Editing tools"
-        >
-          <button
-            v-for="option in [
-              { value: 'select', label: 'Select and move' },
-              { value: 'draw', label: 'Draw a box' },
-            ]"
-            :key="option.value"
-            type="button"
-            class="cursor-pointer rounded px-3 py-1.5 text-sm hover:bg-bar"
-            :class="{ 'bg-bar font-semibold': MODE === option.value }"
-            :aria-pressed="MODE === option.value"
-            :disabled="LOCKED"
-            :data-testid="`mode-${option.value}`"
-            @click="MODE = option.value"
-          >
-            {{ option.label }}
-          </button>
-          <button
-            type="button"
-            class="cursor-pointer rounded px-3 py-1.5 text-sm hover:bg-bar"
-            :class="{ 'bg-bar font-semibold': ORDERING }"
-            :aria-pressed="Boolean(ORDERING)"
-            :disabled="LOCKED"
-            data-testid="mode-order"
-            @click="ORDERING ? finishOrdering(false) : startOrdering()"
-          >
-            Reading order
-          </button>
-          <button
-            type="button"
-            class="cursor-pointer rounded px-2 py-1.5 text-sm hover:bg-bar"
-            title="Keyboard shortcuts (?)"
-            data-testid="shortcuts"
-            @click="HELP = true"
-          >
-            ?
-          </button>
-          <button
-            type="button"
-            class="cursor-pointer rounded px-3 py-1.5 text-sm hover:bg-bar disabled:opacity-50"
-            :disabled="!history.length || LOCKED"
-            :title="history.length ? 'Undo your last unsaved edit (Ctrl+Z)' : 'Nothing to undo'"
-            data-testid="undo"
-            @click="set.undo()"
-          >
-            Undo last edit
-          </button>
-          <span
-            class="ml-auto text-sm"
-            :class="dirty ? 'font-semibold' : 'text-ink/80'"
-            role="status"
-            data-testid="save-state"
-          >
-            {{
-              dirty
-                ? `${changes.length} unsaved change${changes.length === 1 ? '' : 's'}`
-                : 'All changes saved'
-            }}
-          </span>
-          <button
-            type="button"
-            class="cursor-pointer rounded border border-ink/30 px-3 py-1.5 text-sm hover:bg-ink/5 disabled:opacity-50"
-            :disabled="!dirty || saving"
-            data-testid="discard"
-            @click="discard"
-          >
-            Discard
-          </button>
-          <button
-            type="button"
-            class="cursor-pointer rounded bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50"
-            :disabled="!dirty || saving"
-            data-testid="save"
-            title="Ctrl+S"
-            @click="save"
-          >
-            {{ saving ? 'Saving…' : 'Save' }}
-          </button>
-        </div>
+          v-model:mode="MODE"
+          :ordering="Boolean(ORDERING)"
+          :locked="LOCKED"
+          :undoable="history.length > 0"
+          :dirty="dirty"
+          :change-count="changes.length"
+          :saving="saving"
+          @order="ORDERING ? finishOrdering(false) : startOrdering()"
+          @help="HELP = true"
+          @undo="set.undo()"
+          @discard="discard"
+          @save="save"
+        />
 
-        <div
+        <ReadingOrderBar
           v-if="ORDERING"
-          class="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-card p-2 text-sm"
-          role="status"
-          data-testid="ordering"
-        >
-          <span
-            >Click the boxes in reading order: line {{ ORDERING.length }}, sign
-            {{ ORDERING.at(-1).length + 1 }}.</span
-          >
-          <button
-            type="button"
-            class="cursor-pointer rounded border border-ink/30 px-2 py-0.5 hover:bg-bar"
-            data-testid="order-new-line"
-            @click="newLine"
-          >
-            New line
-          </button>
-          <button
-            type="button"
-            class="cursor-pointer rounded bg-bar px-2 py-0.5 font-semibold"
-            data-testid="order-done"
-            @click="finishOrdering(true)"
-          >
-            Done
-          </button>
-          <button
-            type="button"
-            class="cursor-pointer underline"
-            data-testid="order-automatic"
-            @click="useAutomaticOrder"
-          >
-            Use the automatic order
-          </button>
-          <button type="button" class="cursor-pointer underline" @click="finishOrdering(false)">
-            Cancel
-          </button>
-        </div>
+          :lines="ORDERING"
+          @new-line="newLine"
+          @done="finishOrdering(true)"
+          @automatic="useAutomaticOrder"
+          @cancel="finishOrdering(false)"
+        />
         <p v-if="IMAGE_MISSING" role="alert" class="rounded-lg bg-card p-4">
           The tablet image could not be loaded.
         </p>
@@ -582,129 +378,27 @@ watch(() => route.params.id, load, { immediate: true })
           {{ NOTICE }}
         </p>
 
-        <section
-          class="rounded-3xl bg-card p-5"
-          aria-labelledby="selected-h"
-          data-testid="selected-panel"
-        >
-          <h2 id="selected-h" class="text-xl font-bold">Selected box</h2>
-          <p v-if="!SELECTED" class="mt-2 text-ink/80">
-            Click a box on the tablet, or one in the list below.
-          </p>
-          <template v-else>
-            <p class="mt-2 text-lg">
-              <SignPreview
-                v-if="SELECTED.sign"
-                :sign="SELECTED.sign"
-                :glyph="glyphOf(SELECTED.sign)"
-                :preview-url="GLYPHS[SELECTED.sign]?.preview_url ?? null"
-                :size="48"
-                class="mr-2 align-middle"
-              />
-              <span class="linear-a mr-2 text-3xl" aria-hidden="true">{{
-                glyphOf(SELECTED.sign)
-              }}</span>
-              <span class="font-semibold" data-testid="selected-sign">{{
-                signName(SELECTED.sign)
-              }}</span>
-            </p>
-            <p
-              v-if="SELECTED.model_sign && SELECTED.model_sign !== SELECTED.sign"
-              class="text-sm text-ink/80"
-            >
-              The model read {{ signName(SELECTED.model_sign)
-              }}<template v-if="SELECTED.model_confidence">
-                ({{ Math.round(SELECTED.model_confidence) }}%)</template
-              >.
-            </p>
-            <p
-              v-else-if="SELECTED.origin === 'user' || SELECTED.id < 0"
-              class="text-sm text-ink/80"
-            >
-              Drawn by hand.
-            </p>
-            <p
-              v-if="
-                copy.kind === 'edition' &&
-                (SELECTED.source?.kind === 'scholar' || SELECTED.source?.kind === 'model')
-              "
-              class="text-sm text-ink/80"
-              data-testid="box-source"
-            >
-              From the {{ SELECTED.source.kind === 'scholar' ? "scholars'" : "model's" }} boxes.
-            </p>
-            <p
-              v-else-if="SELECTED.source?.kind === 'copy'"
-              class="text-sm text-ink/80"
-              data-testid="box-source"
-            >
-              From {{ SELECTED.source.author ?? 'a' }}'s copy<template
-                v-if="SELECTED.source.version != null"
-              >
-                (version {{ SELECTED.source.version }})</template
-              >.
-            </p>
+        <SelectedBoxPanel
+          :box="SELECTED"
+          :kind="copy.kind"
+          :tablet="copy.source.tablet"
+          :can-edit="CAN_EDIT"
+          :locked="LOCKED"
+          :name="signName"
+          :glyph="glyphOf"
+          :preview-url="previewUrl"
+          @pick="pick"
+          @remove="remove"
+          @marks="(marks) => set.setMarks(SELECTED.id, marks)"
+        />
 
-            <template v-if="CAN_EDIT">
-              <SignPicker
-                :selected="SELECTED.sign"
-                :candidates="SELECTED.candidates ?? []"
-                @pick="pick"
-              />
-
-              <div class="mt-4 flex flex-wrap gap-3">
-                <button
-                  v-if="SELECTED.sign"
-                  type="button"
-                  class="cursor-pointer text-sm underline"
-                  data-testid="clear-sign"
-                  @click="pick(null)"
-                >
-                  Clear the sign
-                </button>
-                <button
-                  type="button"
-                  class="cursor-pointer text-sm text-confidence-low underline"
-                  data-testid="delete-box"
-                  @click="remove(SELECTED.id)"
-                >
-                  Delete this box
-                </button>
-              </div>
-            </template>
-            <MarksPanel
-              :box="SELECTED"
-              :disabled="!CAN_EDIT || LOCKED"
-              @update="(marks) => set.setMarks(SELECTED.id, marks)"
-            />
-            <DiscussionLinks
-              v-if="copy.source.tablet && positionOf(SELECTED) != null"
-              :target="`glyph:${copy.source.tablet}:${positionOf(SELECTED)}`"
-              :label="`${copy.source.tablet.replaceAll('-', ' ')} · ${signName(SELECTED.sign)}`"
-            />
-          </template>
-        </section>
-
-        <section class="rounded-3xl bg-card p-5" aria-labelledby="boxes-h">
-          <h2 id="boxes-h" class="text-xl font-bold">Boxes ({{ boxes.length }})</h2>
-          <ol class="mt-2 max-h-72 overflow-auto">
-            <li v-for="box in ORDERED" :key="box.id">
-              <button
-                type="button"
-                class="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left hover:bg-bar"
-                :class="{ 'bg-bar font-semibold': box.id === SELECTED_ID }"
-                :aria-pressed="box.id === SELECTED_ID"
-                data-testid="box-row"
-                @click="SELECTED_ID = box.id"
-              >
-                <span class="linear-a w-8 text-xl" aria-hidden="true">{{ glyphOf(box.sign) }}</span>
-                <span>{{ signName(box.sign) }}</span>
-                <span v-if="box.id < 0" class="ml-auto text-xs text-ink/80">new</span>
-                <span v-else-if="box.changed" class="ml-auto text-xs text-ink/80">changed</span>
-              </button>
-            </li>
-          </ol>
-        </section>
+        <BoxList
+          :boxes="ORDERED"
+          :selected-id="SELECTED_ID"
+          :name="signName"
+          :glyph="glyphOf"
+          @select="(id) => (SELECTED_ID = id)"
+        />
         <BoxComments
           :set-id="copy.id"
           :box-id="SELECTED_ID"

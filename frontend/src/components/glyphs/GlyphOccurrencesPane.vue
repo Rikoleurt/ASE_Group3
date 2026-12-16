@@ -9,8 +9,11 @@
 // reference?: { tablet, position } }. Nothing is fetched until a selection arrives.
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { loadSession, sessionFetch, sessionUser } from '../../state/session'
+import { MAX_COMMENT, useGlyphComments } from '../../composables/useGlyphComments'
+import { occurrenceKey, useGlyphOccurrences } from '../../composables/useGlyphOccurrences'
+import { loadSession, sessionUser } from '../../state/session'
 import SignPreview from '../signs/SignPreview.vue'
+import GlyphCard from './GlyphCard.vue'
 
 const props = defineProps({
   selection: { type: Object, default: null },
@@ -18,31 +21,46 @@ const props = defineProps({
   compact: { type: Boolean, default: false },
 })
 
-const PAGE = 30
-const MAX_COMMENT = 2000
-
-const tabs = computed(() => {
-  const sel = props.selection
-  if (!sel?.sign) return []
-  const seen = new Set()
-  const list = []
-  const given = sel.candidates ?? []
-  // The sign the reader chose always comes first, with its own probability when it has one.
-  const chosen = given.find((candidate) => candidate.sign === sel.sign) ?? { sign: sel.sign }
-  for (const candidate of [chosen, ...given]) {
-    if (!candidate.sign || seen.has(candidate.sign) || list.length === 3) continue
-    seen.add(candidate.sign)
-    // The reader's label is often already "AB45 (de)"; only add the sign ID when it is missing.
-    const name = candidate.label && candidate.label !== candidate.sign ? candidate.label : ''
-    const label = !name
-      ? candidate.sign
-      : name.startsWith(candidate.sign)
-        ? name
-        : `${candidate.sign} (${name})`
-    list.push({ sign: candidate.sign, label, probability: candidate.probability })
-  }
-  return list
-})
+const {
+  tabs,
+  active,
+  characters,
+  activeTab,
+  activeCharacter,
+  charactersKnown,
+  loadCharacters,
+  items,
+  total,
+  rankedBy,
+  credit,
+  loading,
+  loadError,
+  missing,
+  ticked,
+  tickedItems,
+  loadOccurrences,
+  toggle,
+  selectAll,
+  selectNone,
+  reset: resetOccurrences,
+} = useGlyphOccurrences(() => props.selection)
+const {
+  body,
+  posting,
+  postError,
+  notice,
+  comments,
+  commentsError,
+  commentsMore,
+  trimmed,
+  canSubmit,
+  loadComments,
+  submit,
+  remove,
+  clear: clearComments,
+  reset: resetComments,
+} = useGlyphComments(active, tickedItems)
+const root = ref(null)
 
 // Probabilities are percentages; a small one is not zero, so say so.
 function percent(value) {
@@ -50,13 +68,6 @@ function percent(value) {
   return `${Math.round(value)}%`
 }
 
-const active = ref('')
-// Sign ID -> its Unicode Linear A character (null where Unicode has none). Sign IDs only:
-// nothing that names a tablet gets a character. A failed lookup just leaves them off.
-const characters = ref({})
-const activeTab = computed(() => tabs.value.find((tab) => tab.sign === active.value) ?? null)
-const activeCharacter = computed(() => characters.value[active.value] ?? null)
-const charactersKnown = computed(() => active.value in characters.value)
 // What was clicked: the crop of the box, or, for a corpus reference, that glyph's own drawing.
 const clickedImage = computed(() => {
   const sel = props.selection
@@ -66,166 +77,17 @@ const clickedImage = computed(() => {
     : null
 })
 
-async function loadCharacters(selection) {
-  characters.value = {}
-  const signs = tabs.value.map((tab) => tab.sign)
-  if (!signs.length) return
-  try {
-    const response = await fetch(`/api/glyphs/characters?signs=${signs.join(',')}`)
-    if (!response.ok) return
-    const data = await response.json()
-    if (props.selection === selection) characters.value = data
-  } catch {
-    // The characters are decoration: no banner.
-  }
-}
-const items = ref([])
-const total = ref(0)
-const rankedBy = ref('none')
-const credit = ref(null)
-const loading = ref(false)
-const loadError = ref('')
-const missing = ref(false)
-const ticked = ref(new Set())
-const body = ref('')
-const posting = ref(false)
-const postError = ref('')
-const notice = ref('')
-const comments = ref([])
-const commentsError = ref('')
-const commentsMore = ref(null)
-let generation = 0
-let commentsGeneration = 0
-const root = ref(null)
-
 // The page the reader is on, so logging in brings them back to it.
 const loginTarget = computed(() => ({
   path: '/login',
   query: { redirect: `${window.location.pathname}${window.location.search}` },
 }))
-const key = (item) => `${item.tablet}#${item.position}`
-const trimmed = computed(() => body.value.trim())
-const tickedItems = computed(() => items.value.filter((item) => ticked.value.has(key(item))))
-const canSubmit = computed(
-  () =>
-    tickedItems.value.length > 0 &&
-    trimmed.value.length > 0 &&
-    trimmed.value.length <= MAX_COMMENT &&
-    !posting.value,
-)
-
-function dataUrlToBlob(url) {
-  const unusable = new Error('The selected glyph image cannot be used for the comparison.')
-  if (typeof url !== 'string' || !url.startsWith('data:')) throw unusable
-  const [head, data] = url.split(',')
-  try {
-    const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0))
-    return new Blob([bytes], { type: /^data:([^;]+)/.exec(head)?.[1] ?? 'image/png' })
-  } catch {
-    throw unusable
-  }
-}
-
-async function readError(response) {
-  const data = await response.json().catch(() => null)
-  return typeof data?.detail === 'string' ? data.detail : `Request failed (${response.status}).`
-}
-
-async function loadOccurrences(offset = 0) {
-  const sign = active.value
-  if (!sign) return
-  const mine = ++generation
-  loading.value = true
-  loadError.value = ''
-  if (offset === 0) {
-    items.value = []
-    total.value = 0
-    missing.value = false
-  }
-  try {
-    const sel = props.selection
-    let response
-    // Comparing with a crop costs server inference, so it needs a login; anyone else gets
-    // the reference glyph's order, or corpus order.
-    if (sel.crop && sessionUser.value) {
-      // The crop is embedded on the server; it is not stored.
-      const form = new FormData()
-      form.append('file', dataUrlToBlob(sel.crop), 'crop.png')
-      form.append('limit', String(PAGE))
-      form.append('offset', String(offset))
-      try {
-        response = await sessionFetch(`/api/glyphs/${sign}/occurrences/search`, {
-          method: 'POST',
-          body: form,
-        })
-      } catch (failure) {
-        if (failure.status !== 401) throw failure // an expired session: sessionFetch refreshes it before a write
-      }
-    }
-    if (!response || response.status === 401 || response.status === 403) {
-      // Logged out (or the session lapsed): fall back to the reference or corpus order.
-      const query = new URLSearchParams({ limit: String(PAGE), offset: String(offset) })
-      if (sel.reference) {
-        query.set('ref_tablet', sel.reference.tablet)
-        query.set('ref_position', String(sel.reference.position))
-      }
-      response = await fetch(`/api/glyphs/${sign}/occurrences?${query}`)
-    }
-    if (mine !== generation) return
-    if (response.status === 404) {
-      missing.value = true
-      return
-    }
-    if (!response.ok) throw new Error(await readError(response))
-    const page = await response.json()
-    if (mine !== generation) return
-    items.value = offset === 0 ? page.items : [...items.value, ...page.items]
-    total.value = page.total
-    rankedBy.value = page.ranked_by
-    credit.value = page.credit
-    const next = new Set(offset === 0 ? [] : ticked.value)
-    for (const item of page.items) next.add(key(item)) // every occurrence starts ticked
-    ticked.value = next
-  } catch (failure) {
-    if (mine !== generation) return
-    loadError.value =
-      failure instanceof TypeError
-        ? 'Unable to reach the server. Check your connection and try again.'
-        : failure.message
-  } finally {
-    if (mine === generation) loading.value = false
-  }
-}
-
-async function loadComments(before = null) {
-  const sign = active.value
-  if (!sign) return
-  const mine = ++commentsGeneration
-  commentsError.value = ''
-  try {
-    const response = await fetch(
-      `/api/glyphs/${sign}/annotations${before ? `?before=${before}` : ''}`,
-      { cache: 'no-store' },
-    )
-    if (!response.ok) throw new Error(await readError(response))
-    const page = await response.json()
-    if (mine !== commentsGeneration) return
-    comments.value = before ? [...comments.value, ...page.items] : page.items
-    commentsMore.value = page.next_before
-  } catch (failure) {
-    if (mine !== commentsGeneration) return
-    commentsError.value =
-      failure instanceof TypeError ? 'Comments could not be loaded.' : failure.message
-  }
-}
 
 function openTab(sign) {
   if (sign === active.value) return
   active.value = sign
-  notice.value = postError.value = ''
+  clearComments()
   loadOccurrences()
-  comments.value = []
-  commentsMore.value = null
   loadComments()
 }
 
@@ -241,17 +103,8 @@ function moveTab(event, index) {
 watch(
   () => props.selection,
   async (selection) => {
-    generation++ // answers still on their way belong to the previous selection
-    commentsGeneration++
-    active.value = ''
-    items.value = []
-    comments.value = []
-    commentsMore.value = null
-    loading.value = false
-    loadError.value = commentsError.value = ''
-    missing.value = false
-    notice.value = postError.value = ''
-    characters.value = {}
+    resetOccurrences()
+    resetComments()
     if (!selection?.sign) return
     loadCharacters(selection)
     // Know whether the reader is logged in before choosing how to order the occurrences.
@@ -263,74 +116,8 @@ watch(
   { immediate: true },
 )
 
-function toggle(item) {
-  const next = new Set(ticked.value)
-  if (!next.delete(key(item))) next.add(key(item))
-  ticked.value = next
-}
-
-const selectAll = () => (ticked.value = new Set(items.value.map(key)))
-const selectNone = () => (ticked.value = new Set())
-
-async function submit() {
-  if (!canSubmit.value) return
-  posting.value = true
-  postError.value = notice.value = ''
-  const count = tickedItems.value.length
-  const sign = active.value
-  try {
-    const response = await sessionFetch(`/api/glyphs/${sign}/annotations`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        body: trimmed.value,
-        targets: tickedItems.value.map((item) => ({
-          tablet: item.tablet,
-          position: item.position,
-        })),
-      }),
-    })
-    if (response.status === 401) {
-      postError.value = 'Please log in to comment.'
-      return
-    }
-    if (!response.ok) throw new Error(await readError(response))
-    const saved = await response.json()
-    body.value = ''
-    // Only show it where it belongs: the tabs are locked while posting, but never trust that.
-    if (sign === active.value) comments.value = [saved, ...comments.value]
-    notice.value = `Saved on ${count} occurrence${count === 1 ? '' : 's'}.`
-  } catch (failure) {
-    postError.value =
-      failure.status === 401
-        ? 'Please log in to comment.'
-        : failure instanceof TypeError
-          ? 'Unable to reach the server. Your comment was not saved.'
-          : failure.message
-  } finally {
-    posting.value = false
-  }
-}
-
-async function remove(comment) {
-  postError.value = notice.value = ''
-  try {
-    const response = await sessionFetch(`/api/glyphs/annotations/${comment.id}`, {
-      method: 'DELETE',
-    })
-    if (!response.ok && response.status !== 404) throw new Error(await readError(response))
-    comments.value = comments.value.filter((other) => other.id !== comment.id)
-  } catch (failure) {
-    postError.value =
-      failure instanceof TypeError
-        ? 'Unable to reach the server. The comment was not deleted.'
-        : failure.message
-  }
-}
-
 // The selected sign's reading (e.g. "de"), from the reader's label "AB45 (de)".
 const reading = computed(() => /\((.+)\)$/.exec(activeTab.value?.label ?? '')?.[1] ?? null)
-const apiUrl = (url) => `/api${url}`
 const when = (iso) => new Date(iso).toISOString().slice(0, 10)
 </script>
 
@@ -476,53 +263,13 @@ const when = (iso) => new Date(iso).toISOString().slice(0, 10)
         tabindex="0"
         data-testid="glyph-strip"
       >
-        <li
+        <GlyphCard
           v-for="item in items"
-          :key="key(item)"
-          class="w-52 shrink-0 snap-start rounded-xl bg-page p-2 text-sm"
-          data-testid="glyph-card"
-        >
-          <label class="flex cursor-pointer items-center gap-2 font-bold">
-            <input
-              type="checkbox"
-              class="h-5 w-5 accent-accent"
-              :checked="ticked.has(key(item))"
-              :aria-label="`Include ${item.title}, position ${item.position}`"
-              @change="toggle(item)"
-            />
-            {{ item.title }} <span class="font-normal text-ink/80">#{{ item.position }}</span>
-          </label>
-          <div class="card-crop mt-2 flex h-24 items-center justify-center rounded bg-white">
-            <img
-              v-if="item.crop_url"
-              :src="apiUrl(item.crop_url)"
-              :alt="`${item.sign} as drawn on ${item.title}`"
-              loading="lazy"
-              decoding="async"
-              class="max-h-full max-w-full"
-            />
-            <span v-else class="px-2 text-center text-ink/80">No drawing of this sign</span>
-          </div>
-          <img
-            :src="apiUrl(item.thumbnail_url)"
-            :alt="`${item.title}, with the sign outlined`"
-            loading="lazy"
-            decoding="async"
-            class="card-thumb mt-2 h-32 w-full rounded bg-white object-contain"
-          />
-          <p class="mt-2">
-            <span v-if="item.similarity !== null">Similarity {{ item.similarity.toFixed(2) }}</span>
-            <span v-else class="text-ink/80">Similarity unavailable</span>
-            <span v-if="item.reading" class="text-ink/80"> · {{ item.reading }}</span>
-          </p>
-          <p
-            v-if="item.outlier"
-            class="mt-1 inline-block rounded bg-confidence-low px-2 py-0.5 text-xs font-bold text-white"
-            data-testid="outlier-badge"
-          >
-            Possible mislabel
-          </p>
-        </li>
+          :key="occurrenceKey(item)"
+          :item="item"
+          :ticked="ticked.has(occurrenceKey(item))"
+          @toggle="toggle(item)"
+        />
         <li
           v-if="items.length < total"
           class="flex w-40 shrink-0 snap-start items-center justify-center"

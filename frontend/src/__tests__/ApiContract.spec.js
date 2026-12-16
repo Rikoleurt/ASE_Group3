@@ -11,13 +11,19 @@ import tabletDemoView from '../views/TabletDemoView.vue?raw'
 import shareAnalysis from '../components/ShareAnalysis.vue?raw'
 import communityView from '../views/CommunityView.vue?raw'
 import discussionView from '../views/DiscussionView.vue?raw'
-import benchmarksView from '../views/BenchmarksView.vue?raw'
+import useBenchmarkRuns from '../composables/useBenchmarkRuns.js?raw'
 import glyphPane from '../components/glyphs/GlyphOccurrencesPane.vue?raw'
+import glyphCard from '../components/glyphs/GlyphCard.vue?raw'
+import useGlyphOccurrences from '../composables/useGlyphOccurrences.js?raw'
+import useGlyphComments from '../composables/useGlyphComments.js?raw'
 import signCorrection from '../components/analysis/SignCorrection.vue?raw'
 import reviewView from '../views/ReviewView.vue?raw'
 import adminView from '../views/AdminView.vue?raw'
 import useBoxSet from '../composables/useBoxSet.js?raw'
 import tabletsView from '../views/TabletsView.vue?raw'
+import tabletFinder from '../components/tablets/TabletFinder.vue?raw'
+import useBookmarks from '../composables/useBookmarks.js?raw'
+import useTabletVersions from '../composables/useTabletVersions.js?raw'
 import shareDialog from '../components/boxes/ShareDialog.vue?raw'
 import sharedView from '../views/SharedView.vue?raw'
 import historyPanel from '../components/boxes/HistoryPanel.vue?raw'
@@ -61,17 +67,17 @@ const CALLS = [
   { method: 'post', path: '/analysis', source: analysisView, snippet: "'/api/analysis'" },
   { method: 'get', path: '/tablets/{slug}/reading', source: tabletDemoView, snippet: '/api/tablets/${slug}/reading' },
   { method: 'get', path: '/tablets/{slug}/fraction-signs', source: tabletDemoView, snippet: '/api/tablets/${slug}/fraction-signs' },
-  { method: 'get', path: '/benchmarks', source: benchmarksView, snippet: "'/api/benchmarks'" },
-  { method: 'get', path: '/benchmarks/{version}', source: benchmarksView, snippet: '/api/benchmarks/${encodeURIComponent(name)}' },
-  { method: 'get', path: '/glyphs/{sign}/occurrences', source: glyphPane, snippet: '/api/glyphs/${sign}/occurrences?${query}' },
-  { method: 'post', path: '/glyphs/{sign}/occurrences/search', source: glyphPane, snippet: '/api/glyphs/${sign}/occurrences/search' },
-  { method: 'get', path: '/glyphs/characters', source: glyphPane, snippet: '/api/glyphs/characters?signs=' },
+  { method: 'get', path: '/benchmarks', source: useBenchmarkRuns, snippet: "'/api/benchmarks'" },
+  { method: 'get', path: '/benchmarks/{version}', source: useBenchmarkRuns, snippet: '/api/benchmarks/${encodeURIComponent(name)}' },
+  { method: 'get', path: '/glyphs/{sign}/occurrences', source: useGlyphOccurrences, snippet: '/api/glyphs/${sign}/occurrences?${query}' },
+  { method: 'post', path: '/glyphs/{sign}/occurrences/search', source: useGlyphOccurrences, snippet: '/api/glyphs/${sign}/occurrences/search' },
+  { method: 'get', path: '/glyphs/characters', source: useGlyphOccurrences, snippet: '/api/glyphs/characters?signs=' },
   { method: 'get', path: '/glyphs/characters', source: tabletDemoView, snippet: '/api/glyphs/characters?signs=' },
-  { method: 'get', path: '/glyphs/{sign}/annotations', source: glyphPane, snippet: '/api/glyphs/${sign}/annotations' },
-  { method: 'post', path: '/glyphs/{sign}/annotations', source: glyphPane, snippet: '/api/glyphs/${sign}/annotations' },
-  { method: 'delete', path: '/glyphs/annotations/{annotation_id}', source: glyphPane, snippet: '/api/glyphs/annotations/${comment.id}' },
-  { method: 'get', path: '/tablets/{slug}/thumbnail.png', source: glyphPane, snippet: 'apiUrl(item.thumbnail_url)' },
-  { method: 'get', path: '/tablets/{slug}/signs/{position}.png', source: glyphPane, snippet: 'apiUrl(item.crop_url)' },
+  { method: 'get', path: '/glyphs/{sign}/annotations', source: useGlyphComments, snippet: '/api/glyphs/${sign}/annotations' },
+  { method: 'post', path: '/glyphs/{sign}/annotations', source: useGlyphComments, snippet: '/api/glyphs/${sign}/annotations' },
+  { method: 'delete', path: '/glyphs/annotations/{annotation_id}', source: useGlyphComments, snippet: '/api/glyphs/annotations/${comment.id}' },
+  { method: 'get', path: '/tablets/{slug}/thumbnail.png', source: glyphCard, snippet: 'apiUrl(item.thumbnail_url)' },
+  { method: 'get', path: '/tablets/{slug}/signs/{position}.png', source: glyphCard, snippet: 'apiUrl(item.crop_url)' },
   { method: 'get', path: '/corrections/catalogue', source: useCatalogue, snippet: "'/api/corrections/catalogue'" },
   { method: 'get', path: '/glyphs/{sign}/preview.png', source: signPreview, snippet: '`/api${previewUrl}`' },
   { method: 'post', path: '/analysis/{analysis_id}/corrections', source: signCorrection, snippet: '/api/analysis/${props.analysisId}/corrections' },
@@ -84,12 +90,12 @@ const CALLS = [
   { method: 'post', path: '/box-sets', source: useBoxSet, snippet: "'/api/box-sets'" },
   { method: 'get', path: '/box-sets/{set_id}', source: useBoxSet, snippet: '/api/box-sets/${encodeURIComponent(id)}' },
   { method: 'patch', path: '/box-sets/{set_id}', source: useBoxSet, snippet: '/api/box-sets/${copy.value.id}' },
-  { method: 'get', path: '/tablets', source: tabletsView, snippet: '/api/tablets?${query}' },
-  { method: 'get', path: '/bookmarks', source: tabletsView, snippet: "'/api/bookmarks'" },
-  { method: 'get', path: '/corpus/search', source: tabletsView, snippet: '/api/corpus/search?${query}' },
-  { method: 'put', path: '/bookmarks/{slug}', source: tabletsView, snippet: '/api/bookmarks/${encodeURIComponent(SLUG.value)}' },
-  { method: 'delete', path: '/bookmarks/{slug}', source: tabletsView, snippet: "method: marked ? 'DELETE' : 'PUT'" },
-  { method: 'get', path: '/tablets/{slug}/versions', source: tabletsView, snippet: '/api/tablets/${encodeURIComponent(SLUG.value)}/versions' },
+  { method: 'get', path: '/tablets', source: tabletFinder, snippet: '/api/tablets?${query}' },
+  { method: 'get', path: '/bookmarks', source: useBookmarks, snippet: "'/api/bookmarks'" },
+  { method: 'get', path: '/corpus/search', source: tabletFinder, snippet: '/api/corpus/search?${query}' },
+  { method: 'put', path: '/bookmarks/{slug}', source: useBookmarks, snippet: '/api/bookmarks/${encodeURIComponent(slug)}' },
+  { method: 'delete', path: '/bookmarks/{slug}', source: useBookmarks, snippet: "method: marked ? 'DELETE' : 'PUT'" },
+  { method: 'get', path: '/tablets/{slug}/versions', source: useTabletVersions, snippet: '/api/tablets/${encodeURIComponent(slug.value)}/versions' },
   { method: 'get', path: '/tablets/{slug}/compare', source: compareView, snippet: '/api/tablets/${encodeURIComponent(route.params.slug)}/compare?${query}' },
   { method: 'get', path: '/tablets/{slug}/compare', source: mergeView, snippet: '/api/tablets/${encodeURIComponent(route.params.slug)}/compare?${query}' },
   { method: 'post', path: '/box-sets/merge', source: mergeView, snippet: "'/api/box-sets/merge'" },
@@ -270,14 +276,15 @@ describe('API contract', () => {
     expect(ANALYSIS_FIELDS.filter((field) => !returned.includes(field))).toEqual([])
   })
 
-  // The pane only reads fields the API declares.
+  // The pane (with its card and composables) only reads fields the API declares.
+  const glyphSources = [glyphPane, glyphCard, useGlyphOccurrences, useGlyphComments].join('\n')
   it.each([
     ['item', 'GlyphOccurrence'],
     ['comment', 'Annotation'],
     ['page', 'GlyphOccurrencePage', 'AnnotationPage'],
   ])('GlyphOccurrencesPane reads only fields of %s', (root, ...schemas) => {
     const declared = schemas.flatMap((schema) => Object.keys(contract.components.schemas[schema].properties))
-    const used = [...glyphPane.matchAll(new RegExp(root + '\\.(\\w+)', 'g'))].map((m) => m[1])
+    const used = [...glyphSources.matchAll(new RegExp(root + '\\.(\\w+)', 'g'))].map((m) => m[1])
     expect(used.length).toBeGreaterThan(0)
     expect(used.filter((field) => !declared.includes(field))).toEqual([])
   })

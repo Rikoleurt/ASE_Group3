@@ -14,6 +14,7 @@ import SignCorrection from '../components/analysis/SignCorrection.vue'
 import { openCopy } from '../composables/useBoxSet'
 import { catalogueReady } from '../composables/useCatalogue'
 import SymbolDiscussionDialog from '../components/SymbolDiscussionDialog.vue'
+import { detailOr, failureMessage } from '../api'
 
 const ALLOWED_TYPES = ['image/png', 'image/jpeg']
 const STATUS = ref('idle')
@@ -41,7 +42,7 @@ async function correctBoxes() {
     try {
         await router.push(`/box-sets/${await openCopy(ANALYSIS.value.analysis_id)}`)
     } catch (error) {
-        OPEN_ERROR.value = error instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : error.message
+        OPEN_ERROR.value = failureMessage(error)
     } finally {
         OPENING.value = false
     }
@@ -70,7 +71,7 @@ async function analyze(file) {
         if (!response.ok) {
             const body = await response.json().catch(() => null)
             throw new Error(
-                typeof body?.detail === 'string' ? body.detail : 'Something went wrong on the server. Please try again.',
+                detailOr(body, 'Something went wrong on the server. Please try again.'),
             )
         }
 
@@ -83,7 +84,7 @@ async function analyze(file) {
         }
         STATUS.value = 'idle'
         ERROR_MESSAGE.value =
-        error instanceof TypeError ? "Couldn't reach the server. Check your connection and try again." : error.message
+        failureMessage(error)
     }
 }
 
