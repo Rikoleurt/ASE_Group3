@@ -224,12 +224,3 @@ class EditionDataController(DataController):
             finally:
                 cursor.close()
         return True
-
-    def _rows(self, query: str, params: tuple, fetch: bool = True) -> list[dict]:
-        with self.connection() as connection:
-            cursor = connection.cursor(dictionary=True)
-            try:
-                cursor.execute(query, params)
-                return cursor.fetchall() if fetch else []
-            finally:
-                cursor.close()

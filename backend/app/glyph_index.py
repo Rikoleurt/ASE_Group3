@@ -29,7 +29,7 @@ import numpy as np
 from backend.app import reading
 from backend.app.reading import SLUG
 
-from la import clustering, fetch, glyphembed, signboxes  # noqa: E402  (reading put fraction-solver on sys.path)
+from la import clustering, fetch, glyphembed, signboxes
 
 ROOT = Path(__file__).resolve().parents[2]
 SIGN_ID = re.compile(r"[A-Za-z0-9]{1,12}")

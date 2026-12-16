@@ -1,5 +1,4 @@
 import time
-import sys
 import json
 from datetime import datetime, timezone
 from collections import Counter
@@ -19,9 +18,7 @@ from backend.app.reading_pipeline.glyphs import glyph
 from backend.app.reading_pipeline.lines import group_lines
 from backend.app.reading_pipeline.transliterate import line_text, meaning
 
-if str(tablet_demo.ROOT / "fraction-solver") not in sys.path:
-    sys.path.insert(0, str(tablet_demo.ROOT / "fraction-solver"))  # as backend.app.reading does
-from la import values  # noqa: E402
+from la import values
 
 
 class ImageTooLargeError(ValueError):

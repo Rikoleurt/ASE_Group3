@@ -3,13 +3,11 @@
 import { describe, expect, it } from 'vitest'
 import contract from '../../../contract/openapi.json'
 import analysisView from '../views/AnalysisView.vue?raw'
-import authForm from '../components/AuthForm.vue?raw'
 import useAuth from '../composables/useAuth.js?raw'
 import session from '../state/session.js?raw'
 import historyView from '../views/HistoryView.vue?raw'
 import historyDetailView from '../views/HistoryDetailView.vue?raw'
 import tabletDemoView from '../views/TabletDemoView.vue?raw'
-import connectionTest from '../components/ConnectionTest.vue?raw'
 import shareAnalysis from '../components/ShareAnalysis.vue?raw'
 import communityView from '../views/CommunityView.vue?raw'
 import discussionView from '../views/DiscussionView.vue?raw'
@@ -47,8 +45,6 @@ const CALLS = [
   { method: 'get', path: '/community/discussions/{discussion_id}', source: discussionView, snippet: 'communityApi(`/discussions/${id}`)' },
   { method: 'get', path: '/community/discussions/{discussion_id}/comments', source: discussionView, snippet: 'communityApi(`/discussions/${id}/comments`)' },
   { method: 'post', path: '/community/discussions/{discussion_id}/comments', source: discussionView, snippet: 'communityApi(`/discussions/${id}/comments`, {' },
-  { method: 'post', path: '/users/register', source: authForm, snippet: '/api/users/${props.mode}' },
-  { method: 'post', path: '/users/login', source: authForm, snippet: '/api/users/${props.mode}' },
   { method: 'post', path: '/users/register', source: useAuth, snippet: '/api/users/${mode}' },
   { method: 'post', path: '/users/login', source: useAuth, snippet: '/api/users/${mode}' },
   // The session (#65): the profile reads the logged-in user from /users/me, not by id.
@@ -63,7 +59,6 @@ const CALLS = [
   { method: 'get', path: '/tablet-demo/ht13', source: tabletDemoView, snippet: '/api/tablet-demo/ht13?annotated=false' },
   { method: 'get', path: '/tablet-demo/ht13/predictions', source: tabletDemoView, snippet: '/api/tablet-demo/ht13/predictions' },
   { method: 'post', path: '/analysis', source: analysisView, snippet: "'/api/analysis'" },
-  { method: 'get', path: '/health', source: connectionTest, snippet: "'/api/health'" },
   { method: 'get', path: '/tablets/{slug}/reading', source: tabletDemoView, snippet: '/api/tablets/${slug}/reading' },
   { method: 'get', path: '/tablets/{slug}/fraction-signs', source: tabletDemoView, snippet: '/api/tablets/${slug}/fraction-signs' },
   { method: 'get', path: '/benchmarks', source: benchmarksView, snippet: "'/api/benchmarks'" },

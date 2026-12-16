@@ -11,21 +11,14 @@ They are cached locally (never committed) and served with their credit line.
 
 import json
 import re
-import sys
 from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 
-FRACTION_SOLVER = Path(__file__).resolve().parents[2] / "fraction-solver"
-if str(FRACTION_SOLVER) not in sys.path:
-    # fraction-solver is a separate tool, not an installed package; pytest.ini adds
-    # it to the path for tests, this does the same for the running server.
-    sys.path.insert(0, str(FRACTION_SOLVER))
-
-from la import fetch, recover_la, shapes, signboxes, values  # noqa: E402
-from la.parse import Quantity, parse_document  # noqa: E402
+from la import fetch, recover_la, shapes, signboxes, values
+from la.parse import Quantity, parse_document
 
 SLUG = re.compile(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*")
 

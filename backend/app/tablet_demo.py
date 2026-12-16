@@ -9,8 +9,8 @@ are present next to a trained detector.
 
 import hashlib
 import json
+import logging
 import os
-import sys
 from base64 import b64encode
 from functools import lru_cache
 from math import ceil
@@ -21,6 +21,8 @@ from ultralytics.engine.results import Results
 import cv2
 import numpy as np
 import torch
+
+log = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parents[2]
 HT13_IMAGE = Path(__file__).resolve().parent / "static" / "ht13.webp"
@@ -123,9 +125,6 @@ def name_signs(result) -> list[list[dict]] | None:
     weights = active_classifier()
     if weights is None:
         return None
-    fraction_solver = str(ROOT / "fraction-solver")
-    if fraction_solver not in sys.path:
-        sys.path.insert(0, fraction_solver)  # as backend.app.reading does: not an installed package
     from la import reader
 
     boxes = [tuple(b) for b in result.boxes.xyxy.tolist()]
@@ -166,14 +165,14 @@ def _load_refinements(config_path: str, modified_ns: int, classifier_path: str) 
         if config.get("prior"):
             out["prior"], out["counts"] = float(config["prior"]), Counter(data["signs"].tolist())
     elif knn:
-        print(f"Reader: neighbour bank {knn['bank']} missing, skipped", file=sys.stderr)
+        log.warning("Reader: neighbour bank %s missing, skipped", knn["bank"])
     comparer = config.get("comparer")
     if comparer and (folder / comparer["weights"]).is_file():
         from la.comparer import Comparer
         options = {k: v for k, v in comparer.items() if k != "weights"}
         out["comparer"] = Comparer.load(folder / comparer["weights"], device="cpu", **options)
     elif comparer:
-        print(f"Reader: comparer {comparer['weights']} missing, skipped", file=sys.stderr)
+        log.warning("Reader: comparer %s missing, skipped", comparer["weights"])
     return out
 
 
@@ -208,7 +207,7 @@ def warm_up() -> None:
     try:
         ht13_predictions()
     except Exception as error:  # noqa: BLE001 - a failed warm-up only means a slower first request
-        print(f"Model warm-up skipped: {error}", file=sys.stderr)
+        log.warning("Model warm-up skipped: %s", error)
 
 
 def ht13_predictions(confidence: float = 0.25) -> dict:

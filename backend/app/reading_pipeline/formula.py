@@ -12,16 +12,11 @@ KU-RO is followed by J (1/2). The fractions are off by 1/2, which is the
 scribe's known error: the entries total 131, the total says 130 1/2.
 """
 
-import sys
 from dataclasses import dataclass, field
 from fractions import Fraction
-from pathlib import Path
 from typing import Sequence
 
-FRACTION_SOLVER = Path(__file__).resolve().parents[3] / "fraction-solver"
-if str(FRACTION_SOLVER) not in sys.path:
-    sys.path.insert(0, str(FRACTION_SOLVER))  # as backend.app.reading does: not an installed package
-from la import values  # noqa: E402
+from la import values
 
 KU, RO, PO, TO = "AB81", "AB02", "AB11", "AB05"
 CARRY_NOTE = "Whole numbers (tally strokes) are not read, so the check is on fractions only."
