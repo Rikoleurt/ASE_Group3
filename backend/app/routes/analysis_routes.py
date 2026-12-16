@@ -3,7 +3,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, UploadFile, status
 from fastapi.responses import FileResponse
 
-from backend.app.data_controller.analysis_data_controller import AnalysisDataController, ImageTooLargeError
+from backend.app.data_controller.analysis_data_controller import AnalysisDataController
+from backend.app.services import analysis as reader
+from backend.app.services.analysis import ImageTooLargeError
 from backend.app.model.analysis import SavedAnalysisResult, ApiError
 from backend.app.auth import AuthenticatedWrite, CurrentUser
 from backend.app.rate_limit import UPLOADS
@@ -56,7 +58,7 @@ def analyze(file: UploadFile, analysis_data_controller: AnalysisController, user
         raise HTTPException(422, "Invalid image.") from error
     filename = re.sub(r"[\x00-\x1f\x7f]", "", (file.filename or "upload").replace("\\", "/").split("/")[-1])[:255] or "upload"
     try:
-        result = analysis_data_controller.analyze(
+        result = reader.analyze(
             image_bytes=image_bytes,
             filename=file.filename,
         )

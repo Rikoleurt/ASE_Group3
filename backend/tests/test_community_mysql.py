@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.data_controller.analysis_data_controller import AnalysisDataController
+from backend.app.services import analysis as reader
 from backend.app.data_controller.community_data_controller import CommunityDataController
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.main import app
@@ -21,7 +22,7 @@ pytestmark = [
 
 
 def test_public_discussion_keeps_private_analyses_and_comments_private(monkeypatch):
-    monkeypatch.setattr(AnalysisDataController, "analyze", lambda *a, **kw: result())
+    monkeypatch.setattr(reader, "analyze", lambda *a, **kw: result())
     name = uuid4().hex
     controller = UserDataController()
     users = []
@@ -171,7 +172,7 @@ def test_symbol_discussions_title_uniqueness_and_tree(monkeypatch):
     snapshot = result()
     snapshot.signs[0].id = 0
     snapshot.signs[0].box.w = 0.5
-    monkeypatch.setattr(AnalysisDataController, "analyze", lambda *args, **kwargs: snapshot)
+    monkeypatch.setattr(reader, "analyze", lambda *args, **kwargs: snapshot)
     name = uuid4().hex
     user_id = None
     controller = UserDataController()

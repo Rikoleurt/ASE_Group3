@@ -21,7 +21,7 @@ from backend.app.data_controller.box_set_data_controller import (
     NotEditable,
     StaleVersion,
 )
-from backend.app.data_controller.correction_data_controller import catalogue_sign
+from backend.app.reading_pipeline.catalogue import catalogue_sign
 from backend.app.model.analysis import ApiError
 from backend.app.model.box_set import (
     Author,

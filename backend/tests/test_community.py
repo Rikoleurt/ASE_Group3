@@ -7,6 +7,7 @@ from mysql.connector import Error as DatabaseError
 
 from backend.app.auth import COOKIE_NAME, csrf_token, token_hash
 from backend.app.data_controller.analysis_data_controller import AnalysisDataController
+from backend.app.services import analysis as reader
 from backend.app.data_controller.community_data_controller import CommunityDataController
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.image_storage import image_path, store_image
@@ -161,7 +162,7 @@ def test_failed_save_rolls_back_and_removes_the_image(monkeypatch, tmp_path, fai
 
 
 def test_upload_reports_disk_failure_without_saving(client, monkeypatch):
-    monkeypatch.setattr(AnalysisDataController, "analyze", lambda *a, **kw: result())
+    monkeypatch.setattr(reader, "analyze", lambda *a, **kw: result())
     monkeypatch.setattr(
         "backend.app.data_controller.analysis_data_controller.store_image",
         MagicMock(side_effect=OSError("disk full")),

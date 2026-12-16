@@ -13,10 +13,8 @@ from backend.app.data_controller.correction_data_controller import (
     CorrectionDataController,
     OwnCorrection,
     ReviewConflict,
-    catalogue,
-    catalogue_sign,
-    sign_key,
 )
+from backend.app.reading_pipeline.catalogue import catalogue, catalogue_sign, sign_key
 from backend.app.model.analysis import ApiError
 from backend.app.model.correction import (
     CatalogueSign,

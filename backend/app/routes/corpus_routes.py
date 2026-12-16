@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 
 from backend.app import corpus, corpus_download, glyph_index, reading
 from backend.app.auth import COOKIE_NAME, Admin, AdminWrite, current_user
-from backend.app.data_controller.analysis_data_controller import read_signs
+from backend.app.reading_pipeline.signs import read_signs
 from backend.app.model.analysis import ApiError
 from backend.app.model.corpus import (
     CorpusDownload,

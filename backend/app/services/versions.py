@@ -11,7 +11,7 @@ from itertools import combinations
 
 from backend.app import box_matching, corpus, glyph_index
 from backend.app.box_edits import marks_of
-from backend.app.data_controller.analysis_data_controller import describe_sign
+from backend.app.reading_pipeline.signs import describe_sign
 from backend.app.data_controller.box_set_data_controller import BoxSetDataController
 from backend.app.model.user import UserPublic
 from backend.app.model.versions import (

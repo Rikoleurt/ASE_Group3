@@ -15,7 +15,7 @@ from threading import Lock
 from PIL import Image
 
 from backend.app import glyph_index, tablet_demo
-from backend.app.data_controller.analysis_data_controller import describe_sign, sign_from_prediction
+from backend.app.reading_pipeline.signs import describe_sign, sign_from_prediction
 from backend.app.model.analysis import DetectedSign
 
 SOURCES = ("scholar", "model")
