@@ -267,7 +267,9 @@ DECISION_ERRORS = {**DENIED, 404: {"model": ApiError}, 409: {"model": ApiError}}
 
 
 @router.post(
-    "/invite-requests/{request_id}/approve", response_model=InviteDecision, responses=DECISION_ERRORS
+    "/invite-requests/{request_id}/approve",
+    response_model=InviteDecision,
+    responses=DECISION_ERRORS,
 )
 def approve_invite_request(
     request_id: Identifier,
